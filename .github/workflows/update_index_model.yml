@@ -1,0 +1,28 @@
+name: Update Index Prediction Model
+
+on:
+  schedule:
+    - cron: '30 22 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  run-index-model:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install yfinance pandas numpy scikit-learn
+      - run: python index_ml_pipeline.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/index_model_report.html index_signals_log.csv
+          if ! git diff --staged --quiet; then
+            git commit -m "Update index ML prediction and signal log"
+            git push
+          fi
