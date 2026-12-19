@@ -220,7 +220,6 @@ def update_signal_log(
             df[c] = ""
         df[c] = df[c].fillna("")
 
-    # 최초 실행이면 오늘 기준 스냅샷을 1건 봉인, 이후에는 새 월말 리밸런싱일만 추가 봉인
     if df.empty:
         df = pd.concat([df, pd.DataFrame([{
             "rebalance_date": live_date,
@@ -247,7 +246,6 @@ def update_signal_log(
                 "logged_at_kst": now_str,
             }])], ignore_index=True)
 
-    # 사후 검증 (1거래일 지연 체결: rebalance_date 다음 거래일 종가 진입 -> 21거래일 뒤 종가 확정)
     for idx_r, row in df.iterrows():
         if row["status"] == "확정":
             continue
@@ -286,30 +284,41 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 <title>중첩 워크포워드 멀티애셋 퀀트 모델</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
+  :root { color-scheme: dark; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background: #191919; color: #e6e6e6; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif; padding: 12px; }
-  .card { background: #202020; border: 1px solid #2e2e2e; border-radius: 10px; padding: 16px; }
-  .head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-  .head h2 { font-size: 15px; font-weight: 700; color: #f3f3f3; }
-  .meta { font-size: 11px; color: #8b949e; }
-  .section-title { font-size: 12px; font-weight: 700; color: #c9d1d9; margin: 14px 0 8px; }
-  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .panel { background: #191919; border: 1px solid #2c2c2c; border-radius: 8px; padding: 12px 14px; }
-  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #1f354d; color: #58a6ff; }
-  .w-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 11.5px; }
-  .w-name { width: 155px; color: #c9d1d9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .w-bar-bg { flex: 1; height: 8px; background: #262626; border-radius: 4px; overflow: hidden; }
+  html, body {
+    background: #191919;
+    color: #e6e6e6;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif;
+    padding: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: #2e2e2e #191919;
+  }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: #191919; }
+  ::-webkit-scrollbar-thumb { background: #2e2e2e; border-radius: 3px; }
+  .card { background: #202020; border: 1px solid #2e2e2e; border-radius: 10px; padding: 10px 12px; }
+  .head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .head h2 { font-size: 13.5px; font-weight: 700; color: #f3f3f3; }
+  .meta { font-size: 10.5px; color: #8b949e; }
+  .section-title { font-size: 11.5px; font-weight: 700; color: #c9d1d9; margin: 8px 0 4px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .panel { background: #191919; border: 1px solid #2c2c2c; border-radius: 8px; padding: 8px 10px; }
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: #1f354d; color: #58a6ff; }
+  .w-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 11px; }
+  .w-name { width: 150px; color: #c9d1d9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .w-bar-bg { flex: 1; height: 7px; background: #262626; border-radius: 4px; overflow: hidden; }
   .w-bar { height: 100%; background: #58a6ff; border-radius: 4px; }
   .w-bar.safe { background: #e3b341; }
-  .w-val { width: 46px; text-align: right; font-family: ui-monospace, Menlo, monospace; font-weight: 700; }
-  table { width: 100%; border-collapse: collapse; font-size: 11px; }
-  th, td { padding: 6px 8px; border-bottom: 1px solid #2a2a2a; text-align: left; font-variant-numeric: tabular-nums; }
+  .w-val { width: 44px; text-align: right; font-family: ui-monospace, Menlo, monospace; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+  th, td { padding: 3.5px 6px; border-bottom: 1px solid #2a2a2a; text-align: left; font-variant-numeric: tabular-nums; }
   th { color: #8b949e; font-weight: 600; }
   tr.hl { background: #1b2838; }
   .ok { color: #58a6ff; font-weight: 700; }
   .warn { color: #e3b341; font-weight: 700; }
   .danger { color: #ff7b72; font-weight: 700; }
-  .chart-box { background: #191919; border: 1px solid #2c2c2c; border-radius: 8px; padding: 12px; height: 270px; margin-top: 10px; }
+  .chart-box { background: #191919; border: 1px solid #2c2c2c; border-radius: 8px; padding: 8px; height: 185px; margin-top: 6px; }
   @media (max-width: 780px) { .grid-2 { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -333,18 +342,18 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
   <div class="chart-box"><canvas id="eqChart"></canvas></div>
 
-  <div class="grid-2" style="margin-top: 12px;">
+  <div class="grid-2" style="margin-top: 8px;">
     <div class="panel">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-        <span style="font-size:12.5px; font-weight:700;">2. 현재 목표 포트폴리오 비중</span>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <span style="font-size:12px; font-weight:700;">2. 현재 목표 포트폴리오 비중</span>
         <span class="badge">자동 선택: __LIVE_MODEL__</span>
       </div>
       __WEIGHT_BARS__
-      <div style="margin-top:8px; font-size:10.5px; color:#8b949e;">* 절대 모멘텀이 단기채(SHY)보다 낮은 슬롯은 자동으로 SHY로 대피합니다.</div>
+      <div style="margin-top:6px; font-size:10px; color:#8b949e;">* 절대 모멘텀이 단기채(SHY)보다 낮은 슬롯은 자동으로 SHY로 대피합니다.</div>
     </div>
 
     <div class="panel">
-      <div style="font-size:12.5px; font-weight:700; margin-bottom:8px;">3. 최근 3년(Inner) 6개 후보 자동 채점 순위</div>
+      <div style="font-size:12px; font-weight:700; margin-bottom:6px;">3. 최근 3년(Inner) 6개 후보 자동 채점 순위</div>
       <table>
         <thead><tr><th>후보 모델</th><th>룩백(일)</th><th>집중도</th><th>복합점수</th><th>3Y 샤프</th></tr></thead>
         <tbody>__CAND_ROWS__</tbody>
@@ -360,7 +369,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     <tbody>__ASSET_ROWS__</tbody>
   </table>
 
-  <div class="section-title">5. 실전 봉인 로그 및 사후 자동 검증 (quant_signals_log.csv)</div>
+  <div class="section-title">5. 실전 봉인 로그 및 사후 자동 검증 (최근 4건 · quant_signals_log.csv)</div>
   <table>
     <thead>
       <tr><th>기준일</th><th>선택 모델</th><th>봉인 비중</th><th>평가일</th><th>모델 수익률</th><th>SPY 수익률</th><th>초과수익</th><th>상태</th></tr>
@@ -386,12 +395,12 @@ new Chart(document.getElementById('eqChart'), {
     responsive: true, maintainAspectRatio: false,
     interaction: { mode: 'index', intersect: false },
     plugins: {
-      legend: { labels: { color: '#c9d1d9', font: { size: 11 } } },
+      legend: { labels: { color: '#c9d1d9', font: { size: 10 }, boxWidth: 14, padding: 8 } },
       tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}` } }
     },
     scales: {
-      x: { ticks: { color: '#8b949e', maxTicksLimit: 10, font: { size: 10 } }, grid: { color: '#262626' } },
-      y: { ticks: { color: '#8b949e', font: { size: 10 } }, grid: { color: '#262626' }, title: { display: true, text: '기준=100 (복리)', color: '#8b949e', font: { size: 10 } } }
+      x: { ticks: { color: '#8b949e', maxTicksLimit: 10, font: { size: 9.5 } }, grid: { color: '#262626' } },
+      y: { ticks: { color: '#8b949e', font: { size: 9.5 } }, grid: { color: '#262626' }, title: { display: true, text: '기준=100', color: '#8b949e', font: { size: 9.5 } } }
     }
   }
 });
@@ -405,13 +414,11 @@ def main() -> None:
     px = fetch_prices(period="12y")
     daily_ret = px.pct_change().fillna(0.0)
 
-    # 완료된 월말 거래일 인덱스 추출 (1일 지연 체결을 위해 최소 2거래일 여유 확보)
     rebal_indices = [
         i for i in range(WARMUP_DAYS, len(px) - 2)
         if px.index[i].month != px.index[i + 1].month
     ]
 
-    # 1. 6개 후보 전략의 엄격한 인과적(Causal) 일별 수익률 사전 계산
     cand_rets = {}
     cand_to = {}
     cand_wmaps = {}
@@ -427,7 +434,6 @@ def main() -> None:
         cand_to[name] = to_s
         cand_wmaps[name] = wmap
 
-    # 2. 중첩 워크포워드(Nested Walk-Forward) 자동 선택기 실행
     nested_rebals = [i for i in rebal_indices if i >= WARMUP_DAYS + INNER_DAYS]
     if not nested_rebals:
         raise RuntimeError("Insufficient history for nested walk-forward window.")
@@ -447,12 +453,10 @@ def main() -> None:
 
     adap_r, adap_to = simulate_portfolio(daily_ret, adaptive_exec)
 
-    # 60/40 벤치마크 (월말 리밸런싱, 동일 10bps 비용 적용)
     b6040_w = {sym: (0.6 if sym == "SPY" else (0.4 if sym == "TLT" else 0.0)) for sym in ALL_ASSETS}
     b6040_exec = {i + 1: b6040_w for i in rebal_indices}
     b6040_r, b6040_to = simulate_portfolio(daily_ret, b6040_exec)
 
-    # 동일한 순수 Nested OOS 구간으로 4개 전략 정렬 비교
     oos_start = nested_rebals[0] + 2
     oos_slice = slice(oos_start, None)
 
@@ -463,7 +467,6 @@ def main() -> None:
         ("SPY 단순보유", calc_metrics(daily_ret["SPY"].iloc[oos_slice], None), False),
     ]
 
-    # 3. 오늘(최신 종가일) 기준 6개 후보 최근 3년 자동 채점 및 목표 비중 산출
     live_ranking = []
     for name, (lbs, top_k) in CANDIDATES.items():
         win = cand_rets[name].iloc[-INNER_DAYS:]
@@ -478,7 +481,6 @@ def main() -> None:
     latest_rebal_date = px.index[nested_rebals[-1]].strftime("%Y-%m-%d")
     now_str = datetime.now(TZ_KR).strftime("%Y-%m-%d %H:%M KST")
 
-    # 4. 실전 봉인 로그 갱신 및 사후 자동 채점
     log_df = update_signal_log(
         log_path=Path("quant_signals_log.csv"),
         px=px,
@@ -491,7 +493,6 @@ def main() -> None:
         now_str=now_str,
     )
 
-    # 5. HTML 리포트 생성
     perf_rows = []
     for label, st, is_hl in stats_list:
         cls = " class='hl'" if is_hl else ""
@@ -539,7 +540,7 @@ def main() -> None:
         )
 
     log_rows = []
-    for _, r in log_df.head(8).iterrows():
+    for _, r in log_df.head(4).iterrows():
         ex = r["excess_ret_pct"]
         ex_cls = "ok" if str(ex).startswith("+") else ("danger" if str(ex).startswith("-") else "")
         log_rows.append(
@@ -549,7 +550,6 @@ def main() -> None:
             f"<td class='{ex_cls}'>{ex or '-'}</td><td>{r['status']}</td></tr>"
         )
 
-    # 차트 데이터는 주간(매주 금요일) 샘플링으로 가볍게 직렬화
     eq_df = pd.DataFrame({
         "adaptive": stats_list[0][1]["equity"] * 100.0,
         "fixed": stats_list[1][1]["equity"] * 100.0,
