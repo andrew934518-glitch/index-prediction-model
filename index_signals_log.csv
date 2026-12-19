@@ -1,3 +1,3 @@
-﻿market,signal_date,horizon_days,prob_up,signal,position_pct,rv20_pct,realized_ret_pct,hit,logged_at_kst
-KR_KOSPI,2026-12-18,1,0.4728,NEUTRAL,0.0,55.6,,,2026-12-19 23:13 KST
-US_SPX,2026-12-18,1,0.3695,SHORT,-33.3,30.03,,,2026-12-19 23:13 KST
+﻿market,signal_date,target_date,horizon_days,prob_up,signal,position_pct,rv20_pct,close_price,realized_ret_pct,c2c_ret_pct,hit,logged_at_kst,verified_at_kst
+KR_KOSPI,2026-12-18,,1,0.4728,NEUTRAL,0.0,55.6,,,,,2026-12-19 23:13 KST,
+US_SPX,2026-12-18,,1,0.3695,SHORT,-33.3,30.03,,,,,2026-12-19 23:13 KST,

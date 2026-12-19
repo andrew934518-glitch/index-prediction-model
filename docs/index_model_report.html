@@ -11,7 +11,7 @@
   .head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
   .head h2 { font-size: 14px; font-weight: 700; color: #f3f3f3; }
   .meta { font-size: 11px; color: #8b949e; }
-  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
   .panel { background: #191919; border: 1px solid #2c2c2c; border-radius: 8px; padding: 12px 14px; }
   .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
   .mkt { font-size: 13px; font-weight: 700; color: #f3f3f3; }
@@ -23,8 +23,9 @@
   .metrics div { display: flex; flex-direction: column; gap: 2px; }
   .metrics span { font-size: 10px; color: #8b949e; }
   .metrics b { font-size: 12px; font-family: ui-monospace, Menlo, monospace; color: #e6e6e6; }
+  .livebar { display: flex; justify-content: space-between; align-items: center; background: #191919; border: 1px solid #2a2a2a; border-radius: 6px; padding: 7px 10px; margin-bottom: 8px; font-size: 11px; color: #c9d1d9; }
   table { width: 100%; border-collapse: collapse; font-size: 11px; }
-  th, td { padding: 6px 8px; border-bottom: 1px solid #2a2a2a; text-align: left; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid #2a2a2a; text-align: left; font-variant-numeric: tabular-nums; }
   th { color: #8b949e; font-weight: 600; }
   @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
 </style>
@@ -32,47 +33,54 @@
 <body>
   <div class="card">
     <div class="head">
-      <h2>지수 트레이딩 워크포워드 예측 모델 (H=1D · 시가진입 · 비용 5bps 차감)</h2>
-      <div class="meta">L2 Logistic + Vol Targeting (10%) | Updated: 2026-12-19 23:13 KST</div>
+      <h2>지수 트레이딩 워크포워드 예측 모델 (H=1D · 시가→종가 · 편도 5bps)</h2>
+      <div class="meta">US 마감 검증 + 일일 시그널 갱신 | Updated: 2026-12-19 23:25 KST</div>
     </div>
     <div class="grid">
       <div class="panel">
         <div class="top">
           <span class="mkt">미국장 S&P 500 (^GSPC)</span>
-          <span class="score danger">SHORT (-33.3%)</span>
+          <span class="score ok">LONG (+22.8%)</span>
         </div>
-        <div class="line"><span class="muted">기준 종가일:</span> 2026-12-18 | <span class="muted">상승확률 P(Up):</span> <b>37.0%</b> | <span class="muted">RV20:</span> 30.0%</div>
-        <div class="line"><span class="muted">주요 기여 변수:</span> ret_5d (-0.38) · tnx_chg_5d (-0.30) · ma_gap_60 (-0.28)</div>
+        <div class="line"><span class="muted">기준 종가일:</span> 2026-12-18 | <span class="muted">상승확률 P(Up):</span> <b>58.2%</b> | <span class="muted">RV20:</span> 30.0%</div>
+        <div class="line"><span class="muted">주요 기여 변수:</span> tnx_chg_5d (-0.30) · hy_ratio_5d (+0.23) · ret_5d (-0.17)</div>
         <div class="metrics">
-          <div><span>OOS 순샤프(비용차감)</span><b>0.18</b></div>
-          <div><span>단순보유(B&H) 샤프</span><b>0.70</b></div>
-          <div><span>진입 시 승률</span><b>54.2%</b></div>
-          <div><span>OOS 최대낙폭(MDD)</span><b>-15.6%</b></div>
-          <div><span>손익비(PF)</span><b>1.04</b></div>
-          <div><span>검증 표본 / 진입률</span><b>1192d / 79%</b></div>
+          <div><span>OOS 순샤프</span><b>-0.81</b></div>
+          <div><span>단순보유(B&H) 샤프</span><b>0.69</b></div>
+          <div><span>진입 시 승률 / PF</span><b>53.6% / 0.84</b></div>
+          <div><span>OOS MDD</span><b>-23.8%</b></div>
+          <div><span>B&H MDD</span><b>-22.8%</b></div>
+          <div><span>검증 표본 / 진입률</span><b>1193d / 71%</b></div>
         </div>
       </div>
       <div class="panel">
         <div class="top">
           <span class="mkt">국내장 KOSPI (^KS11)</span>
-          <span class="score warn">NEUTRAL (+0.0%)</span>
+          <span class="score danger">SHORT (-13.1%)</span>
         </div>
-        <div class="line"><span class="muted">기준 종가일:</span> 2026-12-18 | <span class="muted">상승확률 P(Up):</span> <b>47.3%</b> | <span class="muted">RV20:</span> 55.6%</div>
-        <div class="line"><span class="muted">주요 기여 변수:</span> hy_ratio_5d (+0.30) · us_spx_ret_1d (-0.28) · us_ewy_ret_1d (-0.23)</div>
+        <div class="line"><span class="muted">기준 종가일:</span> 2026-12-18 | <span class="muted">상승확률 P(Up):</span> <b>41.3%</b> | <span class="muted">RV20:</span> 55.6%</div>
+        <div class="line"><span class="muted">주요 기여 변수:</span> us_spx_ret_1d (-0.19) · tnx_chg_5d (-0.16) · hy_ratio_5d (+0.15)</div>
         <div class="metrics">
-          <div><span>OOS 순샤프(비용차감)</span><b>0.37</b></div>
-          <div><span>단순보유(B&H) 샤프</span><b>0.62</b></div>
-          <div><span>진입 시 승률</span><b>53.8%</b></div>
-          <div><span>OOS 최대낙폭(MDD)</span><b>-14.9%</b></div>
-          <div><span>손익비(PF)</span><b>1.07</b></div>
-          <div><span>검증 표본 / 진입률</span><b>1154d / 78%</b></div>
+          <div><span>OOS 순샤프</span><b>-0.54</b></div>
+          <div><span>단순보유(B&H) 샤프</span><b>0.59</b></div>
+          <div><span>진입 시 승률 / PF</span><b>51.3% / 0.89</b></div>
+          <div><span>OOS MDD</span><b>-26.8%</b></div>
+          <div><span>B&H MDD</span><b>-48.5%</b></div>
+          <div><span>검증 표본 / 진입률</span><b>1155d / 75%</b></div>
         </div>
       </div></div>
+    <div class="livebar">
+      <span>실전 봉인 로그 누적: <b>2건</b> (확정 0건)</span>
+      <span>실전 진입 적중률 (시가→종가 기준): <b>집계 대기</b></span>
+    </div>
     <table>
       <thead>
-        <tr><th>기준일</th><th>시장</th><th>시그널</th><th>P(Up)</th><th>권장비중</th><th>실현수익률</th><th>판정</th></tr>
+        <tr>
+          <th>기준일</th><th>검증일(대상)</th><th>시장</th><th>시그널</th>
+          <th>P(Up)</th><th>당일종가</th><th>시가→종가</th><th>전일종가대비</th><th>판정</th>
+        </tr>
       </thead>
-      <tbody><tr><td>2026-12-18</td><td>KR_KOSPI</td><td>NEUTRAL</td><td>47.3%</td><td>+0.0%</td><td>대기</td><td>-</td></tr><tr><td>2026-12-18</td><td>US_SPX</td><td>SHORT</td><td>37.0%</td><td>-33.3%</td><td>대기</td><td>-</td></tr></tbody>
+      <tbody><tr><td>2026-12-18</td><td>대기</td><td>KR_KOSPI</td><td>NEUTRAL</td><td>47.3%</td><td>-</td><td>대기</td><td>-</td><td>-</td></tr><tr><td>2026-12-18</td><td>대기</td><td>US_SPX</td><td>SHORT</td><td>37.0%</td><td>-</td><td>대기</td><td>-</td><td>-</td></tr></tbody>
     </table>
   </div>
 </body>
