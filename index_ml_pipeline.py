@@ -1,5 +1,7 @@
+import argparse
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
@@ -8,21 +10,37 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
-KST = timezone(timedelta(hours=9))
+try:
+    TZ_KR = ZoneInfo("Asia/Seoul")
+    TZ_US = ZoneInfo("America/New_York")
+except Exception:
+    TZ_KR = timezone(timedelta(hours=9))
+    TZ_US = timezone(timedelta(hours=-5))
 
-# 모델 핵심 하이퍼파라미터 (1=일간, 5=5영업일 스윙 권장)
-HORIZON_DAYS = 1
+HORIZON_DAYS = 1          # 1=당일 시가진입->당일 종가청산 (마감 즉시 검증)
 ROLLING_TRAIN_DAYS = 504  # 약 2년 롤링 학습창
 MIN_TRAIN_DAYS = 252      # 최소 1년 학습 후 추론 시작
 REFIT_STEP = 20           # 20거래일마다 모델 재학습
-DEADZONE = 0.03           # |P(Up) - 0.5| < 0.03 구간은 중립(현금)
+DEADZONE = 0.03           # |P(Up) - 0.5| < 0.03 구간은 관망(NEUTRAL)
 TARGET_VOL = 0.10         # 연율 목표 변동성 10%
-COST_BPS = 5.0            # 편도 거래비용 + 슬리피지 5bps (0.05%)
+COST_BPS = 5.0            # 편도 거래비용 + 슬리피지 5bps (H=1 당일청산은 왕복 10bps 반영)
 
 TICKERS = [
     "^GSPC", "^KS11", "^VIX", "^VIX3M", "^TNX",
     "DX-Y.NYB", "KRW=X", "HYG", "IEF", "XLY", "XLP", "EWY",
 ]
+KR_TICKERS = {"^KS11"}
+US_TICKERS = {"^GSPC", "^VIX", "^VIX3M", "^TNX", "HYG", "IEF", "XLY", "XLP", "EWY"}
+
+
+def is_session_closed(market: str) -> tuple[bool, datetime.date]:
+    if market == "KR":
+        now = datetime.now(TZ_KR)
+        closed = (now.hour > 15) or (now.hour == 15 and now.minute >= 40)
+        return closed, now.date()
+    now = datetime.now(TZ_US)
+    closed = (now.hour > 16) or (now.hour == 16 and now.minute >= 15)
+    return closed, now.date()
 
 
 def fetch_ohlc(symbol: str, period: str = "6y") -> pd.DataFrame:
@@ -35,6 +53,16 @@ def fetch_ohlc(symbol: str, period: str = "6y") -> pd.DataFrame:
         df.index = df.index.tz_localize(None)
     df.index = df.index.normalize()
     df = df[~df.index.duplicated(keep="last")].sort_index()
+
+    # 장중 미마감 봉(Intraday Bar)이 사후 검증이나 학습에 섞이지 않도록 차단
+    if symbol in KR_TICKERS:
+        closed, today_d = is_session_closed("KR")
+        if not closed:
+            df = df[df.index.date < today_d]
+    elif symbol in US_TICKERS:
+        closed, today_d = is_session_closed("US")
+        if not closed:
+            df = df[df.index.date < today_d]
     return df
 
 
@@ -44,7 +72,9 @@ def zscore(s: pd.Series, window: int = 60) -> pd.Series:
     return (s - mean) / std
 
 
-def build_us_dataset(data: dict[str, pd.DataFrame]) -> tuple[pd.DataFrame, pd.Series, pd.Series]:
+def build_us_dataset(
+    data: dict[str, pd.DataFrame],
+) -> tuple[pd.DataFrame, pd.Series, pd.Series, pd.Series]:
     spx = data["^GSPC"]
     idx = spx.index
     c = spx["Close"]
@@ -79,13 +109,19 @@ def build_us_dataset(data: dict[str, pd.DataFrame]) -> tuple[pd.DataFrame, pd.Se
         "dxy_ret_5d": np.log(dxy / dxy.shift(5)),
     }, index=idx)
 
-    # 거래 가능 수익률: 다음 영업일 시가 진입 -> H영업일 뒤 시가 청산 (선행 편향 0)
-    fwd_ret = o.shift(-(1 + HORIZON_DAYS)) / o.shift(-1) - 1.0
-    return feats, fwd_ret, rv20
+    # 당일 시가 진입 -> H영업일 종가 청산 (H=1이면 당일 장 마감 즉시 종가로 검증 완료)
+    fwd_ret = c.shift(-HORIZON_DAYS) / o.shift(-1) - 1.0
+    bh_daily_ret = c.shift(-1) / c - 1.0
+    return feats, fwd_ret, bh_daily_ret, rv20
 
 
-def build_kr_dataset(data: dict[str, pd.DataFrame]) -> tuple[pd.DataFrame, pd.Series, pd.Series]:
+def build_kr_dataset(
+    data: dict[str, pd.DataFrame],
+    max_date: pd.Timestamp | None = None,
+) -> tuple[pd.DataFrame, pd.Series, pd.Series, pd.Series]:
     ks = data["^KS11"]
+    if max_date is not None:
+        ks = ks.loc[ks.index <= max_date]
     idx = ks.index
     c = ks["Close"]
     o = ks["Open"]
@@ -94,7 +130,6 @@ def build_kr_dataset(data: dict[str, pd.DataFrame]) -> tuple[pd.DataFrame, pd.Se
     rv5 = lr.rolling(5).std() * np.sqrt(252)
     rv20 = lr.rolling(20).std() * np.sqrt(252)
 
-    # 07:30 KST 실행 기준: 날짜 t의 미국장 마감은 한국 t+1 시가(09:00 KST) 이전에 확정됨
     spx = data["^GSPC"]["Close"].reindex(idx).ffill()
     ewy = data["EWY"]["Close"].reindex(idx).ffill()
     vix = data["^VIX"]["Close"].reindex(idx).ffill()
@@ -119,8 +154,9 @@ def build_kr_dataset(data: dict[str, pd.DataFrame]) -> tuple[pd.DataFrame, pd.Se
         "hy_ratio_5d": np.log((hyg / ief) / (hyg / ief).shift(5)),
     }, index=idx)
 
-    fwd_ret = o.shift(-(1 + HORIZON_DAYS)) / o.shift(-1) - 1.0
-    return feats, fwd_ret, rv20
+    fwd_ret = c.shift(-HORIZON_DAYS) / o.shift(-1) - 1.0
+    bh_daily_ret = c.shift(-1) / c - 1.0
+    return feats, fwd_ret, bh_daily_ret, rv20
 
 
 def position_from_prob(prob: float, rv20_val: float) -> tuple[str, float]:
@@ -134,9 +170,15 @@ def position_from_prob(prob: float, rv20_val: float) -> tuple[str, float]:
     return ("LONG" if pos > 0 else "SHORT"), pos
 
 
-def run_walk_forward(feats: pd.DataFrame, fwd_ret: pd.Series, rv20: pd.Series) -> dict:
+def run_walk_forward(
+    feats: pd.DataFrame,
+    fwd_ret: pd.Series,
+    bh_daily_ret: pd.Series,
+    rv20: pd.Series,
+) -> dict:
     valid_X = feats.replace([np.inf, -np.inf], np.nan).dropna()
     aligned_y = fwd_ret.reindex(valid_X.index)
+    aligned_bh = bh_daily_ret.reindex(valid_X.index)
     aligned_rv = rv20.reindex(valid_X.index).ffill().fillna(0.18)
 
     probs = pd.Series(index=valid_X.index, dtype=float)
@@ -146,8 +188,8 @@ def run_walk_forward(feats: pd.DataFrame, fwd_ret: pd.Series, rv20: pd.Series) -
 
     n = len(valid_X)
     for i in range(MIN_TRAIN_DAYS + HORIZON_DAYS, n):
-        # 퍼지 갭(Purge Gap): 시점 i(Open[i+1] 진입 직전)에서는 i - HORIZON_DAYS - 1 행까지만 타깃이 실현 완료됨
-        train_end = i - HORIZON_DAYS
+        # 퍼지 갭: Open[k+1]->Close[k+H]는 시점 i(Close[i] 확정) 기준 k <= i - H까지만 완료됨
+        train_end = i - HORIZON_DAYS + 1
         train_start = max(0, train_end - ROLLING_TRAIN_DAYS)
 
         if (i - last_fit_i >= REFIT_STEP) or (i == n - 1) or (last_pipe is None):
@@ -172,7 +214,6 @@ def run_walk_forward(feats: pd.DataFrame, fwd_ret: pd.Series, rv20: pd.Series) -
         probs.iloc[i] = prob_up
         positions.iloc[i] = pos
 
-    # 최신 영업일 추론 결과 및 피처 기여도 추출
     latest_date = valid_X.index[-1]
     latest_prob = float(probs.iloc[-1])
     latest_rv = float(aligned_rv.iloc[-1])
@@ -186,23 +227,29 @@ def run_walk_forward(feats: pd.DataFrame, fwd_ret: pd.Series, rv20: pd.Series) -
         reverse=True,
     )[:3]
 
-    # Out-of-Sample 백테스트 성과 계산
     oos = pd.DataFrame({
         "prob": probs,
         "pos": positions,
         "ret": aligned_y,
+        "bh_ret": aligned_bh,
     }).dropna()
 
-    turnover = oos["pos"].diff().abs().fillna(oos["pos"].abs())
+    # H=1 당일 시가->종가 청산은 매일 진입+청산 왕복 비용(2 * |pos|) 차감
+    if HORIZON_DAYS == 1:
+        turnover = 2.0 * oos["pos"].abs()
+    else:
+        turnover = oos["pos"].diff().abs().fillna(oos["pos"].abs())
+
     gross_ret = oos["pos"] * (oos["ret"] / HORIZON_DAYS)
     net_ret = gross_ret - turnover * (COST_BPS / 10000.0)
-    bh_ret = oos["ret"] / HORIZON_DAYS
+    bh_ret = oos["bh_ret"]
 
     equity = (1.0 + net_ret).cumprod()
+    bh_equity = (1.0 + bh_ret).cumprod()
     mdd = float((equity / equity.cummax() - 1.0).min()) if len(equity) else 0.0
+    bh_mdd = float((bh_equity / bh_equity.cummax() - 1.0).min()) if len(bh_equity) else 0.0
     sharpe = float((net_ret.mean() / net_ret.std()) * np.sqrt(252)) if net_ret.std() > 0 else 0.0
     bh_sharpe = float((bh_ret.mean() / bh_ret.std()) * np.sqrt(252)) if bh_ret.std() > 0 else 0.0
-    cagr = float(equity.iloc[-1] ** (252 / len(equity)) - 1.0) if len(equity) else 0.0
 
     active = oos[oos["pos"] != 0]
     hit_rate = float(((active["pos"] * active["ret"]) > 0).mean()) if len(active) else 0.0
@@ -220,68 +267,113 @@ def run_walk_forward(feats: pd.DataFrame, fwd_ret: pd.Series, rv20: pd.Series) -
         "oos_days": len(oos),
         "active_ratio": (len(active) / len(oos) * 100.0) if len(oos) else 0.0,
         "hit_rate": hit_rate * 100.0,
-        "cagr": cagr * 100.0,
         "sharpe": sharpe,
         "bh_sharpe": bh_sharpe,
         "mdd": mdd * 100.0,
+        "bh_mdd": bh_mdd * 100.0,
         "profit_factor": profit_factor,
-        "fwd_ret_series": aligned_y,
     }
 
 
-def update_signal_log(log_path: Path, results: dict[str, dict], now_str: str) -> pd.DataFrame:
-    cols = [
-        "market", "signal_date", "horizon_days", "prob_up", "signal",
-        "position_pct", "rv20_pct", "realized_ret_pct", "hit", "logged_at_kst",
+def update_signal_log(
+    log_path: Path,
+    results: dict[str, dict],
+    ohlc_map: dict[str, pd.DataFrame],
+    now_str: str,
+    allow_new_signals: bool,
+) -> pd.DataFrame:
+    str_cols = ["market", "signal_date", "target_date", "signal", "logged_at_kst", "verified_at_kst"]
+    num_cols = [
+        "horizon_days", "prob_up", "position_pct", "rv20_pct",
+        "close_price", "realized_ret_pct", "c2c_ret_pct", "hit",
     ]
+    all_cols = [
+        "market", "signal_date", "target_date", "horizon_days", "prob_up", "signal",
+        "position_pct", "rv20_pct", "close_price", "realized_ret_pct", "c2c_ret_pct",
+        "hit", "logged_at_kst", "verified_at_kst",
+    ]
+
     if log_path.exists():
-        log_df = pd.read_csv(log_path, dtype={"signal_date": str})
+        log_df = pd.read_csv(log_path)
     else:
-        log_df = pd.DataFrame(columns=cols)
+        log_df = pd.DataFrame(columns=all_cols)
 
-    # 1. 신규 시그널 Lock-in (이미 기록된 market + signal_date는 덮어쓰지 않음)
-    new_rows = []
-    for market, res in results.items():
-        exists = ((log_df["market"] == market) & (log_df["signal_date"] == res["signal_date"])).any()
-        if not exists:
-            new_rows.append({
-                "market": market,
-                "signal_date": res["signal_date"],
-                "horizon_days": HORIZON_DAYS,
-                "prob_up": round(res["prob_up"], 4),
-                "signal": res["signal"],
-                "position_pct": round(res["position_pct"], 1),
-                "rv20_pct": round(res["rv20_pct"], 2),
-                "realized_ret_pct": np.nan,
-                "hit": np.nan,
-                "logged_at_kst": now_str,
-            })
-    if new_rows:
-        log_df = pd.concat([log_df, pd.DataFrame(new_rows)], ignore_index=True)
+    for col in str_cols:
+        if col not in log_df.columns:
+            log_df[col] = ""
+        log_df[col] = log_df[col].fillna("").astype(str)
+    for col in num_cols:
+        if col not in log_df.columns:
+            log_df[col] = np.nan
+        log_df[col] = pd.to_numeric(log_df[col], errors="coerce")
 
-    # 2. 과거 미확정 행 사후 실현 수익률 자동 채점 (Backfill)
+    # 1. 신규 시그널 Lock-in (full 모드에서만 실행, 기존 signal_date는 절대 덮어쓰지 않음)
+    if allow_new_signals:
+        new_rows = []
+        for market, res in results.items():
+            exists = ((log_df["market"] == market) & (log_df["signal_date"] == res["signal_date"])).any()
+            if not exists:
+                new_rows.append({
+                    "market": market,
+                    "signal_date": res["signal_date"],
+                    "target_date": "",
+                    "horizon_days": HORIZON_DAYS,
+                    "prob_up": round(res["prob_up"], 4),
+                    "signal": res["signal"],
+                    "position_pct": round(res["position_pct"], 1),
+                    "rv20_pct": round(res["rv20_pct"], 2),
+                    "close_price": np.nan,
+                    "realized_ret_pct": np.nan,
+                    "c2c_ret_pct": np.nan,
+                    "hit": np.nan,
+                    "logged_at_kst": now_str,
+                    "verified_at_kst": "",
+                })
+        if new_rows:
+            log_df = pd.concat([log_df, pd.DataFrame(new_rows)], ignore_index=True)
+
+    # 2. 당일 장 마감 종가 기반 자동 사후 검증 (Backfill)
     for idx_row, row in log_df.iterrows():
         if pd.notna(row["realized_ret_pct"]):
             continue
         market = row["market"]
-        if market not in results:
+        if market not in ohlc_map or ohlc_map[market].empty:
             continue
-        fwd_s = results[market]["fwd_ret_series"]
-        ts = pd.Timestamp(row["signal_date"])
-        if ts in fwd_s.index and pd.notna(fwd_s.loc[ts]):
-            r = float(fwd_s.loc[ts])
-            log_df.at[idx_row, "realized_ret_pct"] = round(r * 100.0, 3)
-            if row["signal"] == "LONG":
-                log_df.at[idx_row, "hit"] = 1 if r > 0 else 0
-            elif row["signal"] == "SHORT":
-                log_df.at[idx_row, "hit"] = 1 if r < 0 else 0
 
-    log_df = log_df.sort_values(["signal_date", "market"], ascending=[False, True])
+        ohlc = ohlc_map[market]
+        sig_ts = pd.Timestamp(row["signal_date"])
+        h = int(row["horizon_days"]) if pd.notna(row["horizon_days"]) else HORIZON_DAYS
+
+        past = ohlc.loc[ohlc.index <= sig_ts]
+        future = ohlc.loc[ohlc.index > sig_ts]
+        if past.empty or len(future) < h:
+            continue
+
+        prev_close = float(past["Close"].iloc[-1])
+        entry_open = float(future["Open"].iloc[0])
+        exit_close = float(future["Close"].iloc[h - 1])
+        target_d = future.index[h - 1].strftime("%Y-%m-%d")
+
+        o2c_ret = exit_close / entry_open - 1.0
+        c2c_ret = exit_close / prev_close - 1.0
+
+        log_df.at[idx_row, "target_date"] = target_d
+        log_df.at[idx_row, "close_price"] = round(exit_close, 2)
+        log_df.at[idx_row, "realized_ret_pct"] = round(o2c_ret * 100.0, 3)
+        log_df.at[idx_row, "c2c_ret_pct"] = round(c2c_ret * 100.0, 3)
+        log_df.at[idx_row, "verified_at_kst"] = now_str
+
+        if row["signal"] == "LONG":
+            log_df.at[idx_row, "hit"] = 1.0 if o2c_ret > 0 else 0.0
+        elif row["signal"] == "SHORT":
+            log_df.at[idx_row, "hit"] = 1.0 if o2c_ret < 0 else 0.0
+
+    log_df = log_df[all_cols].sort_values(["signal_date", "market"], ascending=[False, True])
     log_df.to_csv(log_path, index=False, encoding="utf-8-sig")
     return log_df
 
 
-def render_html(results: dict[str, dict], log_df: pd.DataFrame, now_str: str) -> str:
+def render_html(results: dict[str, dict], log_df: pd.DataFrame, now_str: str, mode: str) -> str:
     def badge_cls(sig: str) -> str:
         return "ok" if sig == "LONG" else ("danger" if sig == "SHORT" else "warn")
 
@@ -301,25 +393,43 @@ def render_html(results: dict[str, dict], log_df: pd.DataFrame, now_str: str) ->
         <div class="line"><span class="muted">기준 종가일:</span> {r['signal_date']} | <span class="muted">상승확률 P(Up):</span> <b>{r['prob_up']*100:.1f}%</b> | <span class="muted">RV20:</span> {r['rv20_pct']:.1f}%</div>
         <div class="line"><span class="muted">주요 기여 변수:</span> {drivers_txt}</div>
         <div class="metrics">
-          <div><span>OOS 순샤프(비용차감)</span><b>{r['sharpe']:.2f}</b></div>
+          <div><span>OOS 순샤프</span><b>{r['sharpe']:.2f}</b></div>
           <div><span>단순보유(B&H) 샤프</span><b>{r['bh_sharpe']:.2f}</b></div>
-          <div><span>진입 시 승률</span><b>{r['hit_rate']:.1f}%</b></div>
-          <div><span>OOS 최대낙폭(MDD)</span><b>{r['mdd']:.1f}%</b></div>
-          <div><span>손익비(PF)</span><b>{r['profit_factor']:.2f}</b></div>
+          <div><span>진입 시 승률 / PF</span><b>{r['hit_rate']:.1f}% / {r['profit_factor']:.2f}</b></div>
+          <div><span>OOS MDD</span><b>{r['mdd']:.1f}%</b></div>
+          <div><span>B&H MDD</span><b>{r['bh_mdd']:.1f}%</b></div>
           <div><span>검증 표본 / 진입률</span><b>{r['oos_days']}d / {r['active_ratio']:.0f}%</b></div>
         </div>
       </div>""")
 
+    verified = log_df[log_df["realized_ret_pct"].notna()]
+    active_v = verified[verified["hit"].notna()]
+    live_n = len(active_v)
+    live_hits = int((active_v["hit"] == 1).sum())
+    live_hit_txt = f"{(live_hits / live_n * 100.0):.1f}% ({live_hits}/{live_n})" if live_n > 0 else "집계 대기"
+
     recent_rows = []
-    for _, row in log_df.head(6).iterrows():
-        ret_txt = f"{row['realized_ret_pct']:+.2f}%" if pd.notna(row["realized_ret_pct"]) else "대기"
-        hit_txt = "적중" if row["hit"] == 1 else ("실패" if row["hit"] == 0 else "-")
+    for _, row in log_df.head(10).iterrows():
+        target_txt = row["target_date"] if row["target_date"] else "대기"
+        close_txt = f"{row['close_price']:,.2f}" if pd.notna(row["close_price"]) else "-"
+        o2c_txt = f"{row['realized_ret_pct']:+.2f}%" if pd.notna(row["realized_ret_pct"]) else "대기"
+        c2c_txt = f"{row['c2c_ret_pct']:+.2f}%" if pd.notna(row["c2c_ret_pct"]) else "-"
+        if row["signal"] == "NEUTRAL":
+            hit_txt = "<span class='warn'>관망</span>" if pd.notna(row["realized_ret_pct"]) else "-"
+        elif row["hit"] == 1:
+            hit_txt = "<span class='ok'>적중</span>"
+        elif row["hit"] == 0:
+            hit_txt = "<span class='danger'>실패</span>"
+        else:
+            hit_txt = "-"
+
         recent_rows.append(
-            f"<tr><td>{row['signal_date']}</td><td>{row['market']}</td><td>{row['signal']}</td>"
-            f"<td>{row['prob_up']*100:.1f}%</td><td>{row['position_pct']:+.1f}%</td>"
-            f"<td>{ret_txt}</td><td>{hit_txt}</td></tr>"
+            f"<tr><td>{row['signal_date']}</td><td>{target_txt}</td><td>{row['market']}</td>"
+            f"<td>{row['signal']}</td><td>{row['prob_up']*100:.1f}%</td><td>{close_txt}</td>"
+            f"<td>{o2c_txt}</td><td>{c2c_txt}</td><td>{hit_txt}</td></tr>"
         )
 
+    mode_label = "KR 마감 자동검증" if mode == "verify-kr" else "US 마감 검증 + 일일 시그널 갱신"
     return f"""<!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -333,7 +443,7 @@ def render_html(results: dict[str, dict], log_df: pd.DataFrame, now_str: str) ->
   .head {{ display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }}
   .head h2 {{ font-size: 14px; font-weight: 700; color: #f3f3f3; }}
   .meta {{ font-size: 11px; color: #8b949e; }}
-  .grid {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }}
+  .grid {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }}
   .panel {{ background: #191919; border: 1px solid #2c2c2c; border-radius: 8px; padding: 12px 14px; }}
   .top {{ display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }}
   .mkt {{ font-size: 13px; font-weight: 700; color: #f3f3f3; }}
@@ -345,8 +455,9 @@ def render_html(results: dict[str, dict], log_df: pd.DataFrame, now_str: str) ->
   .metrics div {{ display: flex; flex-direction: column; gap: 2px; }}
   .metrics span {{ font-size: 10px; color: #8b949e; }}
   .metrics b {{ font-size: 12px; font-family: ui-monospace, Menlo, monospace; color: #e6e6e6; }}
+  .livebar {{ display: flex; justify-content: space-between; align-items: center; background: #191919; border: 1px solid #2a2a2a; border-radius: 6px; padding: 7px 10px; margin-bottom: 8px; font-size: 11px; color: #c9d1d9; }}
   table {{ width: 100%; border-collapse: collapse; font-size: 11px; }}
-  th, td {{ padding: 6px 8px; border-bottom: 1px solid #2a2a2a; text-align: left; }}
+  th, td {{ padding: 6px 8px; border-bottom: 1px solid #2a2a2a; text-align: left; font-variant-numeric: tabular-nums; }}
   th {{ color: #8b949e; font-weight: 600; }}
   @media (max-width: 720px) {{ .grid {{ grid-template-columns: 1fr; }} }}
 </style>
@@ -354,13 +465,20 @@ def render_html(results: dict[str, dict], log_df: pd.DataFrame, now_str: str) ->
 <body>
   <div class="card">
     <div class="head">
-      <h2>지수 트레이딩 워크포워드 예측 모델 (H={HORIZON_DAYS}D · 시가진입 · 비용 {COST_BPS:.0f}bps 차감)</h2>
-      <div class="meta">L2 Logistic + Vol Targeting ({TARGET_VOL*100:.0f}%) | Updated: {now_str}</div>
+      <h2>지수 트레이딩 워크포워드 예측 모델 (H={HORIZON_DAYS}D · 시가→종가 · 편도 {COST_BPS:.0f}bps)</h2>
+      <div class="meta">{mode_label} | Updated: {now_str}</div>
     </div>
     <div class="grid">{''.join(panels)}</div>
+    <div class="livebar">
+      <span>실전 봉인 로그 누적: <b>{len(log_df)}건</b> (확정 {len(verified)}건)</span>
+      <span>실전 진입 적중률 (시가→종가 기준): <b>{live_hit_txt}</b></span>
+    </div>
     <table>
       <thead>
-        <tr><th>기준일</th><th>시장</th><th>시그널</th><th>P(Up)</th><th>권장비중</th><th>실현수익률</th><th>판정</th></tr>
+        <tr>
+          <th>기준일</th><th>검증일(대상)</th><th>시장</th><th>시그널</th>
+          <th>P(Up)</th><th>당일종가</th><th>시가→종가</th><th>전일종가대비</th><th>판정</th>
+        </tr>
       </thead>
       <tbody>{''.join(recent_rows)}</tbody>
     </table>
@@ -370,22 +488,36 @@ def render_html(results: dict[str, dict], log_df: pd.DataFrame, now_str: str) ->
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--mode", choices=["full", "verify-kr"], default="full")
+    args = parser.parse_args()
+
     data = {sym: fetch_ohlc(sym) for sym in TICKERS}
-    us_X, us_y, us_rv = build_us_dataset(data)
-    kr_X, kr_y, kr_rv = build_kr_dataset(data)
+
+    us_X, us_y, us_bh, us_rv = build_us_dataset(data)
+    # verify-kr 시점(16:15 KST)에는 당일 미국장이 아직 마감 전이므로 KR 피처는 마지막 미국 마감일까지만 정렬
+    kr_max_d = data["^GSPC"].index.max() if (args.mode == "verify-kr" and not data["^GSPC"].empty) else None
+    kr_X, kr_y, kr_bh, kr_rv = build_kr_dataset(data, max_date=kr_max_d)
 
     results = {
-        "US_SPX": run_walk_forward(us_X, us_y, us_rv),
-        "KR_KOSPI": run_walk_forward(kr_X, kr_y, kr_rv),
+        "US_SPX": run_walk_forward(us_X, us_y, us_bh, us_rv),
+        "KR_KOSPI": run_walk_forward(kr_X, kr_y, kr_bh, kr_rv),
     }
 
-    now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M KST")
-    log_df = update_signal_log(Path("index_signals_log.csv"), results, now_str)
+    now_str = datetime.now(TZ_KR).strftime("%Y-%m-%d %H:%M KST")
+    ohlc_map = {"US_SPX": data["^GSPC"], "KR_KOSPI": data["^KS11"]}
+    log_df = update_signal_log(
+        log_path=Path("index_signals_log.csv"),
+        results=results,
+        ohlc_map=ohlc_map,
+        now_str=now_str,
+        allow_new_signals=(args.mode == "full"),
+    )
 
     out_html = Path("docs/index_model_report.html")
     out_html.parent.mkdir(parents=True, exist_ok=True)
-    out_html.write_text(render_html(results, log_df, now_str), encoding="utf-8")
-    print(f"Generated {out_html} | US={results['US_SPX']['signal']} | KR={results['KR_KOSPI']['signal']}")
+    out_html.write_text(render_html(results, log_df, now_str, args.mode), encoding="utf-8")
+    print(f"Generated {out_html} [mode={args.mode}] | US={results['US_SPX']['signal']} | KR={results['KR_KOSPI']['signal']}")
 
 
 if __name__ == "__main__":
