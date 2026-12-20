@@ -2,7 +2,7 @@ name: Update Multi-Asset Quant Model
 
 on:
   schedule:
-    - cron: '45 22 * * 1-5'  # 화~토 07:45 KST (1호 TAA + 2호 Macro 자동 갱신)
+    - cron: '45 22 * * 1-5'  # 화~토 07:45 KST (TAA + Macro + 통합 Portfolio 동시 갱신)
   workflow_dispatch:
 
 permissions:
@@ -19,11 +19,12 @@ jobs:
       - run: pip install yfinance pandas numpy
       - run: python quant_model_pipeline.py
       - run: python quant_macro_pipeline.py
+      - run: python quant_portfolio_pipeline.py
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add docs/quant_model_report.html quant_signals_log.csv docs/quant_macro_report.html quant_macro_signals_log.csv
+          git add docs/quant_model_report.html quant_signals_log.csv docs/quant_macro_report.html quant_macro_signals_log.csv docs/quant_portfolio_report.html quant_portfolio_signals_log.csv quant_portfolio_orders.csv
           if ! git diff --staged --quiet; then
-            git commit -m "Update quant TAA & Macro reports"
+            git commit -m "Update quant TAA, Macro & Unified Portfolio reports"
             git push
           fi
