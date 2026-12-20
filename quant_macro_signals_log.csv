@@ -1,0 +1,2 @@
+﻿rebalance_date,model,target_weights,eval_date,port_ret_pct,spy_ret_pct,excess_ret_pct,status,logged_at_kst
+2026-12-18,Macro_Regime4,GLD:28.8% | TLT:21.3% | SPY:12.5% | XLP:12.5% | IEF:11.3% | UUP:7.5% | SHY:6.3%,,,,,대기,2026-12-20 13:43 KST
