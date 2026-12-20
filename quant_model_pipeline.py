@@ -344,14 +344,13 @@ def run_strategy_engine(
 
 
 def verify_no_lookahead(px: pd.DataFrame, full_res: dict, cutoff: int = LOOKAHEAD_CUTOFF) -> dict:
-    """Ernest Chan Ch.3 (Example 3.6) Truncated Data Test: 최근 N일 절단 후 포지션·수익률 100% 일치 검증."""
+    """Truncated Data Test: 최근 N일 절단 후 포지션·수익률 100% 일치 검증."""
     if len(px) <= WARMUP_DAYS + INNER_DAYS + cutoff + 30:
         return {"passed": False, "detail": "데이터 부족으로 미실행"}
 
     px_trunc = px.iloc[:-cutoff].copy()
     trunc_res = run_strategy_engine(px_trunc)
 
-    # 절단 경계 2거래일 전까지의 모든 리밸런싱 결정 비교
     safe_cut_date = px_trunc.index[-3]
     common_dates = [d for d in trunc_res["adaptive_models_by_date"] if d <= safe_cut_date]
     if not common_dates:
@@ -368,7 +367,6 @@ def verify_no_lookahead(px: pd.DataFrame, full_res: dict, cutoff: int = LOOKAHEA
             for sym in ALL_ASSETS:
                 max_w_diff = max(max_w_diff, abs(wf.get(sym, 0.0) - wt.get(sym, 0.0)))
 
-    # 절단 경계 1거래일 전까지의 OOS 일간 수익률 일치 비교
     ret_end = px_trunc.index[-2]
     oos_dt = px.index[full_res["oos_start"]]
     max_r_diff = 0.0
@@ -389,7 +387,7 @@ def verify_no_lookahead(px: pd.DataFrame, full_res: dict, cutoff: int = LOOKAHEA
 
 
 def check_data_outliers(px: pd.DataFrame, z_thresh: float = 4.0, recent_days: int = 60) -> dict:
-    """Ernest Chan Ch.3 데이터 점검: 최근 구간 내 4σ 초과 일간 급변동 탐지."""
+    """최근 구간 내 4σ 초과 일간 급변동 탐지."""
     rets = px.pct_change().dropna()
     mean = rets.mean()
     std = rets.std().replace(0, np.nan)
@@ -405,7 +403,7 @@ def check_data_outliers(px: pd.DataFrame, z_thresh: float = 4.0, recent_days: in
 
 
 def calc_trailing_half_kelly(strat_r: pd.Series, safe_r: pd.Series, window: int = KELLY_WINDOW) -> dict:
-    """Ernest Chan Ch.6 모델 리스크 모니터: 최근 6개월 초과수익 기반 Half-Kelly (0~100% 캡)."""
+    """모델 리스크 모니터: 최근 6개월 초과수익 기반 Half-Kelly (0~100% 캡)."""
     ex = (strat_r - safe_r).iloc[-window:]
     sd = float(ex.std())
     if len(ex) < 30 or sd < 1e-6:
@@ -535,34 +533,45 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     background: #191919;
     color: #e6e6e6;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif;
-    padding: 4px;
+    padding: 3px;
+    overflow-x: hidden;
     scrollbar-width: thin;
     scrollbar-color: #2e2e2e #191919;
   }
-  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
   ::-webkit-scrollbar-track { background: #191919; }
   ::-webkit-scrollbar-thumb { background: #2e2e2e; border-radius: 3px; }
-  .card { background: #202020; border: 1px solid #2e2e2e; border-radius: 10px; padding: 10px 12px; }
-  .head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
-  .head h2 { font-size: 13.5px; font-weight: 700; color: #f3f3f3; }
-  .meta { font-size: 10.5px; color: #8b949e; }
-  .diag-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-  .pill { font-size: 10px; padding: 2.5px 8px; border-radius: 6px; background: #191919; border: 1px solid #2e2e2e; color: #c9d1d9; }
+  .card { background: #202020; border: 1px solid #2e2e2e; border-radius: 10px; padding: 8px 10px; }
+  .head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; margin-bottom: 5px; }
+  .head h2 { font-size: 13px; font-weight: 700; color: #f3f3f3; }
+  .meta { font-size: 10px; color: #8b949e; }
+  .top-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .diag-bar { display: flex; flex-wrap: wrap; gap: 5px; }
+  .pill { font-size: 9.5px; padding: 2px 7px; border-radius: 5px; background: #191919; border: 1px solid #2e2e2e; color: #c9d1d9; }
   .pill.ok { border-color: #244a34; background: #16261d; color: #3fb950; font-weight: 600; }
   .pill.warn { border-color: #4c3f1d; background: #262115; color: #e3b341; font-weight: 600; }
   .pill.danger { border-color: #5a2626; background: #2b1818; color: #ff7b72; font-weight: 600; }
-  .section-title { font-size: 11.5px; font-weight: 700; color: #c9d1d9; margin: 9px 0 4px; }
-  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .panel { background: #191919; border: 1px solid #2c2c2c; border-radius: 8px; padding: 8px 10px; }
-  .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; background: #1f354d; color: #58a6ff; }
-  .w-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 11px; }
-  .w-name { width: 150px; color: #c9d1d9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .w-bar-bg { flex: 1; height: 7px; background: #262626; border-radius: 4px; overflow: hidden; }
+  .tabs { display: inline-flex; gap: 4px; background: #161616; padding: 2px; border-radius: 6px; border: 1px solid #2e2e2e; }
+  .tab-btn {
+    border: none; background: transparent; color: #8b949e; font-size: 10px; font-weight: 700;
+    padding: 3px 9px; border-radius: 4px; cursor: pointer; transition: 0.15s;
+  }
+  .tab-btn.active { background: #1f354d; color: #58a6ff; }
+  .tab-btn:hover:not(.active) { color: #e6e6e6; }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+  .section-title { font-size: 11px; font-weight: 700; color: #c9d1d9; margin: 6px 0 3px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .panel { background: #191919; border: 1px solid #2c2c2c; border-radius: 8px; padding: 6px 8px; }
+  .badge { display: inline-block; padding: 1.5px 6px; border-radius: 999px; font-size: 9.5px; font-weight: 700; background: #1f354d; color: #58a6ff; }
+  .w-row { display: flex; align-items: center; gap: 6px; margin: 3px 0; font-size: 10.5px; }
+  .w-name { width: 145px; color: #c9d1d9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .w-bar-bg { flex: 1; height: 6px; background: #262626; border-radius: 4px; overflow: hidden; }
   .w-bar { height: 100%; background: #58a6ff; border-radius: 4px; }
   .w-bar.safe { background: #e3b341; }
-  .w-val { width: 44px; text-align: right; font-family: ui-monospace, Menlo, monospace; font-weight: 700; }
-  table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
-  th, td { padding: 3.5px 6px; border-bottom: 1px solid #2a2a2a; text-align: left; font-variant-numeric: tabular-nums; }
+  .w-val { width: 42px; text-align: right; font-family: ui-monospace, Menlo, monospace; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; font-size: 10px; }
+  th, td { padding: 2px 5px; border-bottom: 1px solid #2a2a2a; text-align: left; font-variant-numeric: tabular-nums; line-height: 1.3; }
   th { color: #8b949e; font-weight: 600; }
   tr.hl { background: #1b2838; }
   tr.hl2 { background: #192620; }
@@ -570,8 +579,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   .pos { color: #3fb950; font-weight: 700; }
   .warn { color: #e3b341; font-weight: 700; }
   .danger { color: #ff7b72; font-weight: 700; }
-  .sub-note { margin-top: 5px; font-size: 10px; color: #8b949e; line-height: 1.45; }
-  .chart-box { background: #191919; border: 1px solid #2c2c2c; border-radius: 8px; padding: 8px; height: 195px; margin-top: 6px; }
+  .sub-note { margin-top: 4px; font-size: 9.5px; color: #8b949e; line-height: 1.35; }
+  .chart-box { background: #191919; border: 1px solid #2c2c2c; border-radius: 8px; padding: 6px; height: 145px; margin-top: 5px; }
   @media (max-width: 780px) { .grid-2 { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -582,92 +591,98 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     <div class="meta">OOS 검증: __OOS_PERIOD__ | 기준 종가일: __LIVE_DATE__ | Updated: __NOW_STR__</div>
   </div>
 
-  <div class="diag-bar">__DIAG_BADGES__</div>
-
-  <div class="section-title">1. 외표본(Nested OOS) 성과 비교 — 승자독식(Adaptive) vs 모델평균화(Ensemble) vs 고정·벤치마크</div>
-  <table>
-    <thead>
-      <tr>
-        <th>전략 구분</th><th>연복리(CAGR)</th><th>순샤프</th><th>최대낙폭(MDD)</th>
-        <th>MDD 최대기간</th><th>칼마</th><th>월간 승률</th><th>손익비(PF)</th><th>연 회전율</th>
-      </tr>
-    </thead>
-    <tbody>__PERF_ROWS__</tbody>
-  </table>
-
-  <div class="chart-box"><canvas id="eqChart"></canvas></div>
-
-  <div class="grid-2" style="margin-top: 8px;">
-    <div class="panel">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-        <span style="font-size:12px; font-weight:700;">2. 현재 목표 비중 (활성 모드: __PRIMARY_MODE__)</span>
-        <span class="badge">기준: __LIVE_MODEL__</span>
-      </div>
-      __WEIGHT_BARS__
-      <div class="sub-note">
-        <b>Ensemble 비중 비교:</b><br/>
-        __ENS_COMPARE_TEXT__
-      </div>
-    </div>
-
-    <div class="panel">
-      <div style="font-size:12px; font-weight:700; margin-bottom:6px;">3. 최근 3년(Inner) 6개 후보 자동 채점 순위</div>
-      <table>
-        <thead><tr><th>후보 모델</th><th>룩백(일)</th><th>집중도</th><th>복합점수</th><th>3Y 샤프</th></tr></thead>
-        <tbody>__CAND_ROWS__</tbody>
-      </table>
-      <div class="sub-note">* 점수 차가 근소하면 1위 승자독식보다 상위 3개·전체 6개 평균(Ensemble)이 노이즈에 강합니다.</div>
+  <div class="top-bar">
+    <div class="diag-bar">__DIAG_BADGES__</div>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('tab-live', this)">실전 운용 (요약·비중·로그)</button>
+      <button class="tab-btn" onclick="switchTab('tab-val', this)">v2.1 검증 (Ablation·연도별)</button>
     </div>
   </div>
 
-  <div class="grid-2" style="margin-top: 8px;">
-    <div class="panel">
-      <div style="font-size:12px; font-weight:700; margin-bottom:6px;">4. 레이어 제거(Ablation) 및 민감도 진단 (Ensemble_All6 기준 OOS)</div>
-      <table>
-        <thead><tr><th>변형 조건</th><th>CAGR</th><th>순샤프</th><th>MDD</th><th>MDD 기간</th><th>연 회전율</th></tr></thead>
-        <tbody>__ABLATION_ROWS__</tbody>
-      </table>
-      <div class="sub-note">* 특정 레이어를 꺼도 OOS 순샤프가 유지되면 과적합 방지를 위해 단순화를 검토하세요.</div>
+  <div id="tab-live" class="tab-pane active">
+    <div class="section-title" style="margin-top:2px;">1. 외표본(Nested OOS) 성과 비교 — 승자독식(Adaptive) vs 모델평균화(Ensemble) vs 고정·벤치마크</div>
+    <table>
+      <thead>
+        <tr>
+          <th>전략 구분</th><th>연복리(CAGR)</th><th>순샤프</th><th>최대낙폭(MDD)</th>
+          <th>MDD 최대기간</th><th>칼마</th><th>월간 승률</th><th>손익비(PF)</th><th>연 회전율</th>
+        </tr>
+      </thead>
+      <tbody>__PERF_ROWS__</tbody>
+    </table>
+
+    <div class="chart-box"><canvas id="eqChart"></canvas></div>
+
+    <div class="grid-2" style="margin-top: 6px;">
+      <div class="panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+          <span style="font-size:11px; font-weight:700;">2. 현재 목표 비중 (활성 모드: __PRIMARY_MODE__)</span>
+          <span class="badge">기준: __LIVE_MODEL__</span>
+        </div>
+        __WEIGHT_BARS__
+        <div class="sub-note">__ENS_COMPARE_TEXT__</div>
+      </div>
+
+      <div class="panel">
+        <div style="font-size:11px; font-weight:700; margin-bottom:4px;">3. 최근 3년(Inner) 6개 후보 자동 채점 순위</div>
+        <table>
+          <thead><tr><th>후보 모델</th><th>룩백(일)</th><th>집중도</th><th>복합점수</th><th>3Y 샤프</th></tr></thead>
+          <tbody>__CAND_ROWS__</tbody>
+        </table>
+      </div>
     </div>
 
-    <div class="panel">
-      <div style="font-size:12px; font-weight:700; margin-bottom:6px;">5. 연도별 OOS 수익률 및 기간 일관성 점검</div>
-      <table>
-        <thead><tr><th>연도</th><th>Adaptive</th><th>Ens_All6</th><th>Ens_Top3</th><th>Fixed</th><th>SPY</th></tr></thead>
-        <tbody>__YEARLY_ROWS__</tbody>
-      </table>
-      <div class="sub-note">__CONSISTENCY_NOTE__</div>
-    </div>
+    <div class="section-title">4. 유니버스 자산별 모멘텀·변동성 현황 (기준일: __LIVE_DATE__)</div>
+    <table>
+      <thead>
+        <tr><th>티커</th><th>자산군</th><th>종가($)</th><th>1M 수익률</th><th>3M 수익률</th><th>6M 수익률</th><th>12M 수익률</th><th>60D 변동성</th><th>목표비중</th><th>Ens6 비중</th></tr>
+      </thead>
+      <tbody>__ASSET_ROWS__</tbody>
+    </table>
+
+    <div class="section-title">5. 실전 봉인 로그 및 사후 자동 검증 (최근 4건 · quant_signals_log.csv)</div>
+    <table>
+      <thead>
+        <tr><th>기준일</th><th>선택 모델</th><th>봉인 비중</th><th>평가일</th><th>모델 수익률</th><th>SPY 수익률</th><th>초과수익</th><th>상태</th></tr>
+      </thead>
+      <tbody>__LOG_ROWS__</tbody>
+    </table>
   </div>
 
-  <div class="section-title">6. 유니버스 자산별 모멘텀·변동성 현황 (기준일: __LIVE_DATE__)</div>
-  <table>
-    <thead>
-      <tr><th>티커</th><th>자산군</th><th>종가($)</th><th>1M 수익률</th><th>3M 수익률</th><th>6M 수익률</th><th>12M 수익률</th><th>60D 변동성</th><th>목표비중</th><th>Ens6 비중</th></tr>
-    </thead>
-    <tbody>__ASSET_ROWS__</tbody>
-  </table>
+  <div id="tab-val" class="tab-pane">
+    <div class="grid-2" style="margin-top: 2px;">
+      <div class="panel">
+        <div style="font-size:11.5px; font-weight:700; margin-bottom:6px;">A. 레이어 제거(Ablation) 및 민감도 진단 (Ensemble_All6 기준 OOS)</div>
+        <table>
+          <thead><tr><th>변형 조건</th><th>CAGR</th><th>순샤프</th><th>MDD</th><th>MDD 기간</th><th>연 회전율</th></tr></thead>
+          <tbody>__ABLATION_ROWS__</tbody>
+        </table>
+        <div class="sub-note">* 특정 레이어를 꺼도 OOS 순샤프가 유지되면 과적합 방지를 위해 단순화를 검토하세요.</div>
+      </div>
 
-  <div class="section-title">7. 실전 봉인 로그 및 사후 자동 검증 (최근 4건 · quant_signals_log.csv)</div>
-  <table>
-    <thead>
-      <tr><th>기준일</th><th>선택 모델</th><th>봉인 비중</th><th>평가일</th><th>모델 수익률</th><th>SPY 수익률</th><th>초과수익</th><th>상태</th></tr>
-    </thead>
-    <tbody>__LOG_ROWS__</tbody>
-  </table>
+      <div class="panel">
+        <div style="font-size:11.5px; font-weight:700; margin-bottom:6px;">B. 연도별 OOS 수익률 및 기간 일관성 점검</div>
+        <table>
+          <thead><tr><th>연도</th><th>Adaptive</th><th>Ens_All6</th><th>Ens_Top3</th><th>Fixed</th><th>SPY</th></tr></thead>
+          <tbody>__YEARLY_ROWS__</tbody>
+        </table>
+        <div class="sub-note">__CONSISTENCY_NOTE__</div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script>
 const chartData = __CHART_JSON__;
-new Chart(document.getElementById('eqChart'), {
+window._eqChart = new Chart(document.getElementById('eqChart'), {
   type: 'line',
   data: {
     labels: chartData.labels,
     datasets: [
       { label: 'Adaptive (1위 승자독식)', data: chartData.adaptive, borderColor: '#58a6ff', borderWidth: 2, pointRadius: 0 },
       { label: 'Ensemble_All6 (6후보 평균)', data: chartData.ens6, borderColor: '#3fb950', borderWidth: 2.2, pointRadius: 0 },
-      { label: 'Ensemble_Top3 (상위3 평균)', data: chartData.ens3, borderColor: '#bc8cff', borderWidth: 1.6, borderDash: [5, 3], pointRadius: 0 },
-      { label: 'Fixed (고정 균형 Top3)', data: chartData.fixed, borderColor: '#79c0ff', borderWidth: 1.2, borderDash: [2, 3], pointRadius: 0 },
+      { label: 'Ensemble_Top3 (상위3 평균)', data: chartData.ens3, borderColor: '#bc8cff', borderWidth: 1.5, borderDash: [5, 3], pointRadius: 0 },
+      { label: 'Fixed (고정 균형 Top3)', data: chartData.fixed, borderColor: '#79c0ff', borderWidth: 1.1, borderDash: [2, 3], pointRadius: 0 },
       { label: '60/40 (SPY+TLT)', data: chartData.b6040, borderColor: '#e3b341', borderWidth: 1.1, pointRadius: 0 },
       { label: 'SPY 단순보유', data: chartData.spy, borderColor: '#8b949e', borderWidth: 1.1, pointRadius: 0 }
     ]
@@ -676,15 +691,25 @@ new Chart(document.getElementById('eqChart'), {
     responsive: true, maintainAspectRatio: false,
     interaction: { mode: 'index', intersect: false },
     plugins: {
-      legend: { labels: { color: '#c9d1d9', font: { size: 10 }, boxWidth: 12, padding: 8 } },
+      legend: { labels: { color: '#c9d1d9', font: { size: 9.5 }, boxWidth: 11, padding: 6 } },
       tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}` } }
     },
     scales: {
-      x: { ticks: { color: '#8b949e', maxTicksLimit: 10, font: { size: 9.5 } }, grid: { color: '#262626' } },
-      y: { ticks: { color: '#8b949e', font: { size: 9.5 } }, grid: { color: '#262626' }, title: { display: true, text: '기준=100', color: '#8b949e', font: { size: 9.5 } } }
+      x: { ticks: { color: '#8b949e', maxTicksLimit: 10, font: { size: 9 } }, grid: { color: '#262626' } },
+      y: { ticks: { color: '#8b949e', font: { size: 9 } }, grid: { color: '#262626' }, title: { display: true, text: '기준=100', color: '#8b949e', font: { size: 9 } } }
     }
   }
 });
+
+function switchTab(tabId, btn) {
+  document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById(tabId).classList.add('active');
+  btn.classList.add('active');
+  if (tabId === 'tab-live' && window._eqChart) {
+    window._eqChart.resize();
+  }
+}
 </script>
 </body>
 </html>
@@ -875,7 +900,6 @@ def main() -> None:
             cells.append(f"<td class='{c_cls}'>{val:+.1f}%</td>")
         yearly_rows.append(f"<tr><td><b>{yr_label}</b></td>{''.join(cells)}</tr>")
 
-    # 최근 3년 vs 이전 OOS 샤프 비교
     oos_len = len(yr_df)
     if oos_len > 756 + 126:
         early_ens6 = yr_df["ens6"].iloc[:-756]
