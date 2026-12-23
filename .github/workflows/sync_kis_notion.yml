@@ -1,0 +1,36 @@
+name: Sync KIS ISA to Notion
+
+on:
+  schedule:
+    - cron: '55 22 * * 1-5'  # 화–토 07:55 KST (미국장 마감 & 모델 시그널 갱신 직후)
+    - cron: '40 6 * * 1-5'   # 월–금 15:40 KST (한국장 마감 직후 한투 ISA 평가금 반영)
+  workflow_dispatch:          # 필요할 때 GitHub 웹·앱에서 수동 즉시 실행
+
+jobs:
+  sync-notion:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: pip install requests python-dotenv pandas
+      - name: Run KIS ISA to Notion Sync
+        env:
+          KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
+          KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
+          KIS_CANO: ${{ secrets.KIS_CANO }}
+          KIS_ACNT_PRDT_CD: ${{ secrets.KIS_ACNT_PRDT_CD }}
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DB_ID: ${{ secrets.NOTION_DB_ID }}
+          NOTION_LOG_DB_ID: ${{ secrets.NOTION_LOG_DB_ID }}
+          NOTION_STUDY_DB_ID: ${{ secrets.NOTION_STUDY_DB_ID }}
+          INITIAL_PRINCIPAL_KRW: ${{ secrets.INITIAL_PRINCIPAL_KRW }}
+          ORDERS_CSV_SOURCE: quant_portfolio_orders.csv
+          SPLIT_COLUMN: unified_50_50_pct
+          BAND_PCT: '5.0'
+        run: |
+          python sync_notion_portfolio.py
+          python sync_return_log.py
+          python sync_study_db.py
