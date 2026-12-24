@@ -1,9 +1,7 @@
 name: Update Multi-Asset Quant Model
 
 on:
-  schedule:
-    - cron: '45 22 * * 1-5'  # 화~토 07:45 KST (TAA + Macro + 통합 Portfolio 동시 갱신)
-  workflow_dispatch:
+  workflow_dispatch:         # cron-job.org 매월 1일 정시 호출 및 수동 즉시 실행용
 
 permissions:
   contents: write
