@@ -1,0 +1,30 @@
+name: Run SMA20 Winner Fundamental Profile
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  run-winner-profile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: pip install pandas numpy scipy scikit-learn
+      - name: Run Winner vs Loser Fundamental Profiling
+        run: python analyze_sma20_winner_profile.py
+      - name: Commit & Push Profile Report
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/sma20_winner_profile.html sma20_winner_profile_summary.csv
+          if ! git diff --staged --quiet; then
+            git commit -m "Update SMA20 Winner Fundamental Profile report"
+            git pull --rebase
+            git push
+          fi
