@@ -294,6 +294,7 @@ def compute_core_engines(core_df: pd.DataFrame, start_idx: int) -> dict[str, dic
     3) Core 50:50: 단일계좌 상쇄(Netting) 월간 리밸런싱 (±5%p 밴드 · 10bps)
     """
     all_assets = list(dict.fromkeys(TAA_RISK_ASSETS + MACRO_ASSETS))
+    sig_assets = list(dict.fromkeys(all_assets + ["XLY"]))
     px = core_df[all_assets]
     vix = core_df["^VIX"]
     daily_ret = px.pct_change(fill_method=None).fillna(0.0)
@@ -313,7 +314,7 @@ def compute_core_engines(core_df: pd.DataFrame, start_idx: int) -> dict[str, dic
         cand_ws = []
         for lbs, top_k in TAA_SUB_CANDS:
             mom = {
-                sym: float(np.mean([px_h[sym].iloc[-1] / px_h[sym].iloc[-1 - lb] - 1.0 for lb in lbs]))
+                sym: float(np.mean([px_h[sym].iloc[-1] / px_h[sym].iloc[-1 - min(lb, len(px_h) - 1)] - 1.0 for lb in lbs]))
                 for sym in TAA_RISK_ASSETS + ["SHY"]
             }
             ranked = sorted(TAA_RISK_ASSETS, key=lambda x: mom[x], reverse=True)[:top_k]
@@ -334,7 +335,7 @@ def compute_core_engines(core_df: pd.DataFrame, start_idx: int) -> dict[str, dic
         # --- B. Macro 4-Pillar Proxy (각 25%) ---
         w_mac = {s: 0.0 for s in all_assets}
         v_now = float(vix.iloc[i])
-        r63 = {s: float(px[s].iloc[i] / px[s].iloc[max(0, i - 63)] - 1.0) for s in all_assets}
+        r63 = {s: float(core_df[s].iloc[i] / core_df[s].iloc[max(0, i - 63)] - 1.0) for s in sig_assets}
 
         # Pillar 1: Volatility (VIX)
         if v_now < 18.0:
@@ -460,13 +461,11 @@ def simulate_p1_satellite(
     cnt_arr = np.zeros(n_sim, dtype=int)
 
     cash = 1.0
-    # pos: {shares, avg_cost, entry_px, entry_day, last_px}
     positions: dict[int, dict] = {}
     pending_action: dict | None = None
     trades: list[dict] = []
     turnover_sum = 0.0
 
-    # 연간 실현손익 추적 (해외주식 22% 양도세 세후 수익률 보수 추정용)
     yr_realized_pnl: dict[int, float] = {}
     cum_tax_paid = 0.0
 
@@ -661,7 +660,6 @@ def simulate_p1_satellite(
             if let_winners_run:
                 sells = []
                 for j in sorted(positions.keys()):
-                    # 상장/지수 편출 OR 200일선 이탈 OR 펀더멘털 훼손 시에만 매도
                     if (not pit_mask[t, j]) or (not _uptrend_ok(j)) or fund_broken[t, j]:
                         sells.append(j)
                 keep_cnt = len(positions) - len(sells)
@@ -687,11 +685,9 @@ def simulate_p1_satellite(
                 slot_w = 1.0 / max_slots
                 pending_action = {"mode": "target_weights", "targets": {j: slot_w for j in selected}}
 
-    # 마지막 해 미결산 양도세 반영 (세후 CAGR 계산용)
     last_yr = int(dates[-1].year)
     final_tax_total = cum_tax_paid + max(0.0, yr_realized_pnl.get(last_yr, 0.0)) * KR_CAP_TAX
-    final_eq_after_tax = max(0.05, eq_arr[-1] - final_tax_total)
-    eq_after_tax[-1] = final_eq_after_tax
+    eq_after_tax[-1] = max(0.05, eq_arr[-1] - final_tax_total)
 
     holdings_now = [
         (stock_cols[j], pos["shares"] * pos["last_px"] / eq_arr[-1] * 100.0, (pos["last_px"] / pos["entry_px"] - 1.0) * 100.0, (n_days - 1) - pos["entry_day"])
@@ -752,7 +748,6 @@ def compute_metrics(
     ex = rets - shy_ret
     sharpe = float((np.mean(ex) / np.std(rets, ddof=1)) * math.sqrt(252)) if (len(rets) > 2 and np.std(rets, ddof=1) > 1e-12) else 0.0
 
-    # 세후(22% 양도세) 추정 CAGR
     if res is not None and "eq_after_tax" in res:
         at_eq = res["eq_after_tax"]
         cagr_at = ((at_eq[-1] / at_eq[0]) ** (1.0 / years) - 1.0) * 100.0
@@ -776,7 +771,6 @@ def compute_metrics(
     corr_core = float(np.corrcoef(rets, core_ret)[0, 1]) if np.std(rets) > 1e-12 else 0.0
     corr_qqq = float(np.corrcoef(rets, qqq_ret)[0, 1]) if np.std(rets) > 1e-12 else 0.0
 
-    # 2022 하락장
     m22 = dates.year == 2022
     if m22.sum() >= 2:
         i0, i1 = int(np.flatnonzero(m22)[0]), int(np.flatnonzero(m22)[-1])
@@ -784,14 +778,12 @@ def compute_metrics(
     else:
         ret_2022 = 0.0
 
-    # 연도별
     yr_rets = {}
     for yr in sorted(set(dates.year)):
         idx_y = np.flatnonzero(dates.year == yr)
         b_v = eq[idx_y[0] - 1] if idx_y[0] > 0 else eq[idx_y[0]]
         yr_rets[int(yr)] = (eq[idx_y[-1]] / b_v - 1.0) * 100.0
 
-    # 전/후반기 분리
     def sub_stat(mask_sub: np.ndarray) -> tuple[float, float]:
         idx_s = np.flatnonzero(mask_sub)
         if len(idx_s) < 20:
@@ -1138,10 +1130,8 @@ def main() -> None:
     best_k = max(["S1", "S2", "S3", "S4"], key=lambda k: sat_metrics[k]["sharpe"])
     best_name = dict((k, nm) for k, nm, _ in sat_defs)[best_k]
 
-    # 코어 + 위성 합산 수익곡선 생성
     core_eq = cores["CORE"]["equity"]
     taa_eq = cores["TAA"]["equity"]
-    mac_eq = cores["MACRO"]["equity"]
     best_sat_eq = sats[best_k]["equity"]
 
     c80_sat_eq = blend_portfolios_quarterly(core_eq, best_sat_eq, sim_dates, 0.80, 0.20)
@@ -1161,7 +1151,6 @@ def main() -> None:
     ]
     blend_metrics = {k: compute_metrics(eq_v, sim_dates, shy_ret, core_ret, qqq_ret, None) for k, _, eq_v, _ in blend_defs}
 
-    # 자동 최종 판정 문구
     m_s0, m_best = sat_metrics["S0"], sat_metrics[best_k]
     m_core, m_c80s, m_c80q = blend_metrics["CORE"], blend_metrics["C80_SAT"], blend_metrics["C80_QQQ"]
 
@@ -1197,7 +1186,6 @@ def main() -> None:
         )
     verdict_html = f"{line1}<br />{line2}"
 
-    # 표 1: 위성 단독
     sat_rows, oos_rows, stress_rows = [], [], []
     for k, lbl, rcls in sat_defs:
         m = sat_metrics[k]
@@ -1233,7 +1221,6 @@ def main() -> None:
             f"<td>{m['tr_days']:.0f}일</td></tr>"
         )
 
-    # 표 2: 코어 합산 비교
     blend_rows = []
     for k, lbl, _, rcls in blend_defs:
         m = blend_metrics[k]
@@ -1252,7 +1239,6 @@ def main() -> None:
             f"<td>{m['late_cagr']:+.1f}% <span class='sub'>({m['late_sharpe']:.2f})</span></td></tr>"
         )
 
-    # 표 5: 연도별 수익률
     years_all = sorted(set(sim_dates.year))
     yr_head = "<tr><th>전략</th>" + "".join(f"<th>{y}</th>" for y in years_all) + "</tr>"
     yr_rows = []
@@ -1270,7 +1256,6 @@ def main() -> None:
         cells = [f"<td class='{'pos' if m['yr_rets'].get(y,0)>=0 else 'danger'}'>{m['yr_rets'].get(y,0):+.1f}%</td>" for y in years_all]
         yr_rows.append(f"<tr{tr_cls}><td><b>{nm}</b></td>{''.join(cells)}</tr>")
 
-    # 최신 보유 스냅샷
     hold_rows = []
     for tk, w, r, d_held in sats[best_k]["holdings"][:12]:
         hold_rows.append(
@@ -1280,7 +1265,6 @@ def main() -> None:
     if not hold_rows:
         hold_rows.append("<tr><td colspan='4'>전액 SHY 대기</td></tr>")
 
-    # 차트 데이터 (주간 다운샘플링)
     step = 5
     idx_p = list(range(0, len(sim_dates), step))
     if idx_p[-1] != len(sim_dates) - 1:
@@ -1303,7 +1287,6 @@ def main() -> None:
         },
     }
 
-    # CSV 내보내기
     pd.DataFrame({
         "date": [d.strftime("%Y-%m-%d") for d in sim_dates],
         **{k: np.round(sats[k]["equity"], 6) for k, _, _ in sat_defs},
