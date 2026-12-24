@@ -1,0 +1,49 @@
+{
+  "updated": "2026-12-24 14:22 KST",
+  "pass_count": 3,
+  "total_gates": 7,
+  "gates": [
+    {
+      "id": "Gate 1",
+      "name": "다중 테스트(DSR) & 블록 부트스트랩",
+      "result": "S2 DSR(N=20)=70.8% (엄격 98.2%) · Boot 칼마승률 52.2%",
+      "pass": false
+    },
+    {
+      "id": "Gate 2",
+      "name": "파라미터 평탄도(27) & 타이밍 운(9)",
+      "result": "격자 샤프≥0.60 비율 100% · 9개 일정 중 8/9 Core 칼마 초과",
+      "pass": true
+    },
+    {
+      "id": "Gate 3",
+      "name": "대박주 강제 몰수 (Top 3 → SHY)",
+      "result": "Top3 제거 후 Core80+S2 CAGR +11.13% / 칼마 0.72 (Core +11.14%/0.62)",
+      "pass": false
+    },
+    {
+      "id": "Gate 4",
+      "name": "생존자 편향 '상폐 폭탄' MC (1,000회)",
+      "result": "-50% 폭탄: 중앙 칼마 0.42 (Core 0.62) · 하위5% MDD -23.8% (QQQ합산 -21.6%)",
+      "pass": false
+    },
+    {
+      "id": "Gate 5",
+      "name": "지연·비용3배·세후 복합 고문",
+      "result": "t+2+30bps+22%세 세후 CAGR +12.57% · 50bps 샤프 0.67",
+      "pass": true
+    },
+    {
+      "id": "Gate 6",
+      "name": "규칙 분해(Ablation) & 무작위 대조",
+      "result": "단일 규칙 제거 최저 샤프 0.70 · S2(0.75) vs 무작위 중앙(0.79)",
+      "pass": false
+    },
+    {
+      "id": "Gate 7",
+      "name": "고커버리지 최근 5년 · 롤링 · 절단",
+      "result": "60d절단=PASS · 22~26 샤프 0.81 vs QQQ합산 0.75 · 3Y MDD방어 80%",
+      "pass": true
+    }
+  ]
+}

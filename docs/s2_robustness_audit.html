@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>S2 위성 전략 7대 보수적 통계·스트레스 감사 리포트</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: #191919; color: #e6e6e6;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif;
+    padding: 8px; overflow-x: hidden;
+  }
+  .card { max-width: 1280px; margin: 0 auto; background: #202020; border: 1px solid #2e2e2e; border-radius: 10px; padding: 12px 14px; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .head h2 { font-size: 15px; font-weight: 700; color: #f3f3f3; }
+  .meta { font-size: 11px; color: #8b949e; }
+  .diag-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .pill { font-size: 10.5px; padding: 3px 8px; border-radius: 5px; background: #191919; border: 1px solid #2e2e2e; color: #c9d1d9; }
+  .pill.ok { border-color: #244a34; background: #16261d; color: #3fb950; font-weight: 600; }
+  .pill.warn { border-color: #4c3f1d; background: #262115; color: #e3b341; font-weight: 600; }
+  .pill.danger { border-color: #5a2626; background: #2b1818; color: #ff7b72; font-weight: 600; }
+  .pill.blue { border-color: #1f4266; background: #132030; color: #58a6ff; font-weight: 600; }
+  .verdict-box { background: #18212b; border: 1px solid #26425f; border-radius: 8px; padding: 9px 12px; margin-bottom: 10px; font-size: 11.5px; line-height: 1.55; }
+  .section-title { font-size: 12px; font-weight: 700; color: #c9d1d9; margin: 13px 0 5px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+  .panel { background: #191919; border: 1px solid #2c2c2c; border-radius: 8px; padding: 8px 10px; }
+  .chart-box { background: #191919; border: 1px solid #2c2c2c; border-radius: 8px; padding: 8px; height: 235px; }
+  table { width: 100%; border-collapse: collapse; font-size: 10.7px; }
+  th, td { padding: 4.5px 5.5px; border-bottom: 1px solid #2a2a2a; text-align: left; font-variant-numeric: tabular-nums; }
+  th { color: #8b949e; font-weight: 600; background: #1a1a1a; }
+  tr.hl { background: #17271d; }
+  tr.ctrl { background: #1e222b; }
+  .pos { color: #3fb950; font-weight: 700; }
+  .ok { color: #58a6ff; font-weight: 700; }
+  .warn { color: #e3b341; font-weight: 700; }
+  .danger { color: #ff7b72; font-weight: 700; }
+  .sub { color: #8b949e; font-size: 9.7px; }
+  .note { margin-top: 10px; font-size: 10.5px; color: #8b949e; line-height: 1.55; background: #181818; border: 1px solid #2b2b2b; border-radius: 6px; padding: 8px 10px; }
+  @media (max-width: 920px) { .grid-2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="head">
+    <h2>S2 위성 전략 (분기 A+B 펀더멘털 + Close &gt; SMA200) 7대 보수적 통계·스트레스 감사</h2>
+    <div class="meta">기간: 2016-01-04 ~ 2026-12-23 | 기본 비용: 15bps | 표본: 2,760거래일 | Updated: 2026-12-24 14:22 KST</div>
+  </div>
+
+  <div class="diag-bar"><span class='pill danger'>보수적 감사 스코어: 3 / 7 PASS</span><span class='pill ok'>60일 절단 무결성: PASS</span><span class='pill blue'>DSR(N=20): 70.8% · 엄격 98.2%</span><span class='pill'>PIT 누락률: 21.2% → 3.6% (평균 11.4%)</span></div>
+  <div class="verdict-box"><span class='danger'><b>최종 판정: 감사 탈락 (3/7 PASS) — 위성 모델화 중단 · Core 유지</b></span><br />보수적 스트레스 하에서 백테스트 우위가 상당 부분 소실되었습니다. 기존 Core 100%(또는 ISA QQQ 20%) 유지가 합리적입니다.</div>
+
+  <div class="section-title">0. 7대 보수적 감사 종합 스코어카드 (Pass / Fail)</div>
+  <table>
+    <thead><tr><th>감사 관문</th><th>검증 항목</th><th>핵심 실측 결과</th><th>통과 기준</th><th>판정</th></tr></thead>
+    <tbody><tr class=''><td><b>Gate 1</b></td><td><b>다중 테스트(DSR) & 블록 부트스트랩</b></td><td>S2 DSR(N=20)=70.8% (엄격 98.2%) · Boot 칼마승률 52.2%</td><td class='sub'>DSR(N=20) ≥ 90% & Boot 칼마승률 ≥ 85%</td><td><span class='danger'>FAIL</span></td></tr><tr class='hl'><td><b>Gate 2</b></td><td><b>파라미터 평탄도(27) & 타이밍 운(9)</b></td><td>격자 샤프≥0.60 비율 100% · 9개 일정 중 8/9 Core 칼마 초과</td><td class='sub'>격자 ≥ 80% & 타이밍 ≥ 7/9</td><td><span class='pos'>PASS</span></td></tr><tr class=''><td><b>Gate 3</b></td><td><b>대박주 강제 몰수 (Top 3 → SHY)</b></td><td>Top3 제거 후 Core80+S2 CAGR +11.13% / 칼마 0.72 (Core +11.14%/0.62)</td><td class='sub'>Top 3 제거 후에도 Core 대비 CAGR·칼마 우위</td><td><span class='danger'>FAIL</span></td></tr><tr class=''><td><b>Gate 4</b></td><td><b>생존자 편향 '상폐 폭탄' MC (1,000회)</b></td><td>-50% 폭탄: 중앙 칼마 0.42 (Core 0.62) · 하위5% MDD -23.8% (QQQ합산 -21.6%)</td><td class='sub'>-50% 중앙 칼마 > Core & 하위5% MDD > QQQ합산</td><td><span class='danger'>FAIL</span></td></tr><tr class='hl'><td><b>Gate 5</b></td><td><b>지연·비용3배·세후 복합 고문</b></td><td>t+2+30bps+22%세 세후 CAGR +12.57% · 50bps 샤프 0.67</td><td class='sub'>복합 세후 CAGR ≥ +11% & 50bps 샤프 ≥ 0.60</td><td><span class='pos'>PASS</span></td></tr><tr class=''><td><b>Gate 6</b></td><td><b>규칙 분해(Ablation) & 무작위 대조</b></td><td>단일 규칙 제거 최저 샤프 0.70 · S2(0.75) vs 무작위 중앙(0.79)</td><td class='sub'>규칙 제거 최저 샤프 ≥ 0.55 & 무작위 이상</td><td><span class='danger'>FAIL</span></td></tr><tr class='hl'><td><b>Gate 7</b></td><td><b>고커버리지 최근 5년 · 롤링 · 절단</b></td><td>60d절단=PASS · 22~26 샤프 0.81 vs QQQ합산 0.75 · 3Y MDD방어 80%</td><td class='sub'>절단 PASS & 22~26 샤프·칼마 1위 & MDD방어 ≥ 80%</td><td><span class='pos'>PASS</span></td></tr></tbody>
+  </table>
+
+  <div class="grid-2">
+    <div class="panel">
+      <div class="section-title" style="margin-top:0;">Gate 1. 다중 테스트 보정 (DSR · Bailey 2014) &amp; 21D 블록 부트스트랩</div>
+      <table>
+        <thead><tr><th>통계 지표</th><th>실측치</th><th>해석</th></tr></thead>
+        <tbody><tr><td><b>S2 순샤프 · 왜도 / 첨도</b></td><td>0.74 <span class='sub'>(skew -0.32 / kurt 10.3)</span></td><td class='sub'>비정규성(꼬리위험) 보정 반영</td></tr><tr><td><b>PSR (진짜 샤프 &gt; 0 확률)</b></td><td class='pos'>99.2%</td><td class='sub'>단일 전략 기준 통계적 유의확률</td></tr><tr><td><b>DSR (N=20회 탐색 · 표준귀무)</b></td><td class='warn'>70.8% <span class='sub'>(문턱 SR0=0.57)</span></td><td class='sub'>20회 노이즈 탐색 대비 우위 확률</td></tr><tr><td><b>DSR (N=20회 · 격자분산 엄격)</b></td><td class='pos'>98.2% <span class='sub'>(문턱 SR0=0.10)</span></td><td class='sub'>격자 실측 분산 적용 최엄격 기준</td></tr><tr><td><b>DSR (N=50회 · 극보수)</b></td><td class='warn'>56.9% <span class='sub'>(문턱 SR0=0.69)</span></td><td class='sub'>50회 반복 탐색 가정 시 확률</td></tr><tr><td><b>95% 신뢰 최소 백테스트 연수</b></td><td><b>5.0년</b> <span class='sub'>(현재 11.0년)</span></td><td class='sub'>현재 기간이 최소 요구치 초과 여부</td></tr><tr><td><b>Boot S2 샤프 95% 신뢰구간</b></td><td>[+0.15, +1.27] <span class='sub'>(양수 99.4%)</span></td><td class='sub'>21일 블록 재표본 2,000회</td></tr><tr><td><b>Boot Core80+S2 우위 확률</b></td><td class='pos'>vs Core 칼마 52.2% · vs QQQ 칼마 44.6%</td><td class='sub'>vs Core 샤프 57.8% · vs QQQ MDD 67.2%</td></tr></tbody>
+      </table>
+    </div>
+    <div class="panel">
+      <div class="section-title" style="margin-top:0;">Gate 3. 대박주 강제 몰수 (대체 종목 없이 SHY 치환)</div>
+      <table>
+        <thead><tr><th>제거 조건 (제외된 최고 기여 종목)</th><th>S2 CAGR (샤프)</th><th>Core80+S2 CAGR</th><th>Core80+S2 샤프 / 칼마</th></tr></thead>
+        <tbody><tr class='hl'><td><b>원본 S2 (기준)</b></td><td>+15.87% <span class='sub'>(0.75)</span></td><td class='pos'>+12.24%</td><td>0.90 / <b class='pos'>0.77</b></td></tr><tr class=''><td><b>Top 1 제거: NVDA(+27.4%)</b></td><td>+13.25% <span class='sub'>(0.66)</span></td><td class='pos'>+11.71%</td><td>0.87 / <b class='pos'>0.76</b></td></tr><tr class=''><td><b>Top 3 제거: NVDA(+27.4%), MU(+20.0%), LRCX(+10.4%)</b></td><td>+10.39% <span class='sub'>(0.55)</span></td><td class='danger'>+11.13%</td><td>0.84 / <b class='pos'>0.72</b></td></tr><tr class=''><td><b>Top 5 제거: NVDA(+27.4%), MU(+20.0%), LRCX(+10.4%), CF(+8.0%), VLO(+6.3%)</b></td><td>+9.05% <span class='sub'>(0.48)</span></td><td class='danger'>+10.84%</td><td>0.82 / <b class='pos'>0.65</b></td></tr><tr class='ctrl'><td><b>비교 기준: Core 100% 단독</b></td><td>-</td><td>+11.14%</td><td>0.88 / <b>0.62</b></td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="section-title">Gate 4. 잔여 생존자 편향 '상폐 폭탄' 몬테카를로 (실제 PIT 누락률 21.2%→3.6% × 1,000회)</div>
+  <table>
+    <thead>
+      <tr>
+        <th>상폐 폭탄 시나리오 (평균 피격 수)</th>
+        <th>S2 중앙 CAGR (하위5%)</th><th>S2 중앙 샤프 (하위5%)</th>
+        <th>Core80+S2 중앙 CAGR (하위5%)</th><th>Core80+S2 중앙 샤프 (하위5%)</th>
+        <th>Core80+S2 중앙 MDD (하위5%)</th><th>Core80+S2 중앙 칼마 (하위5%)</th>
+      </tr>
+    </thead>
+    <tbody><tr class=''><td><b>A. 현실-보수 (-30% 상폐 손실 · 1.0x 누락률)</b> <span class='sub'>(연 3.2건)</span></td><td>+5.68% <span class='sub'>(+2.95%)</span></td><td>0.29 <span class='sub'>(0.16)</span></td><td class='warn'>+10.19% <span class='sub'>(+9.65%)</span></td><td>0.74 <span class='sub'>(0.70)</span></td><td class='danger'>-17.2% <span class='sub'>(-18.8%)</span></td><td class='danger'>0.59 <span class='sub'>(0.52)</span></td></tr><tr class='hl'><td><b>B. 가혹 (-50% 상폐 손실 · 1.0x 누락률)</b> <span class='sub'>(연 3.2건)</span></td><td>-2.65% <span class='sub'>(-7.35%)</span></td><td>-0.10 <span class='sub'>(-0.33)</span></td><td class='warn'>+8.46% <span class='sub'>(+7.46%)</span></td><td>0.61 <span class='sub'>(0.53)</span></td><td class='danger'>-19.9% <span class='sub'>(-23.8%)</span></td><td class='danger'>0.42 <span class='sub'>(0.33)</span></td></tr><tr class=''><td><b>C. 극한 파산 (-70% 폭탄 · 1.5x 누락률)</b> <span class='sub'>(연 4.8건)</span></td><td>-25.45% <span class='sub'>(-32.14%)</span></td><td>-1.16 <span class='sub'>(-1.46)</span></td><td class='warn'>+3.34% <span class='sub'>(+1.65%)</span></td><td>0.19 <span class='sub'>(0.06)</span></td><td class='danger'>-30.4% <span class='sub'>(-38.0%)</span></td><td class='danger'>0.11 <span class='sub'>(0.04)</span></td></tr><tr class='ctrl'><td><b>비교 기준: Core 100% / Core80+QQQ20</b></td><td colspan='2' class='sub'>무충격 벤치마크 기준선</td><td>Core +11.14% / QQQ합산 +12.79%</td><td>0.88 / 0.92</td><td class='danger'>-18.1% / -21.6%</td><td><b>0.62 / 0.59</b></td></tr></tbody>
+  </table>
+
+  <div class="grid-2">
+    <div class="chart-box"><canvas id="mcChart"></canvas></div>
+    <div class="chart-box"><canvas id="timingChart"></canvas></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <div class="section-title" style="margin-top:0;">Gate 2-A. 파라미터 평탄도 (27조합 격자 &amp; 파라미터 평균화 앙상블)</div>
+      <table>
+        <thead><tr><th>구분</th><th>CAGR</th><th>순샤프</th><th>MDD</th><th>Core80+Sat 칼마</th></tr></thead>
+        <tbody><tr class='hl'><td><b>원본 S2 (Rev≥15 / R40≥35 / SMA200)</b></td><td>+15.87%</td><td>0.75</td><td class='danger'>-28.8%</td><td class='pos'>0.77</td></tr><tr><td><b>27조합 격자 중앙값 (Median)</b></td><td>+16.83%</td><td>0.77</td><td class='danger'>-28.1%</td><td class='pos'>0.76</td></tr><tr><td><b>27조합 파라미터 평균화 (Ensemble)</b></td><td>+16.56%</td><td class='pos'>0.78</td><td class='danger'>-27.4%</td><td class='pos'>0.77</td></tr><tr><td><b>27조합 최악 (Rev≥15/R40≥45/SMA250)</b></td><td>+13.69%</td><td>0.68</td><td class='danger'>-27.6%</td><td>0.75</td></tr><tr><td><b>27조합 최고 (Rev≥20/R40≥35/SMA250)</b></td><td>+18.46%</td><td>0.88</td><td class='danger'>-26.2%</td><td>0.84</td></tr><tr><td><b>슬롯 변화: Top 8 (버퍼 16)</b></td><td>+13.80%</td><td>0.58</td><td class='danger'>-39.4%</td><td>0.70</td></tr><tr><td><b>슬롯 변화: Top 16 (버퍼 32)</b></td><td>+13.89%</td><td>0.73</td><td class='danger'>-26.4%</td><td>0.74</td></tr></tbody>
+      </table>
+    </div>
+    <div class="panel">
+      <div class="section-title" style="margin-top:0;">Gate 2-B. 리밸런싱 타이밍 운 검사 (3개 분기월 × 3개 일자 이동 = 9일정)</div>
+      <table>
+        <thead><tr><th>리밸런싱 일정</th><th>S2 CAGR (샤프)</th><th>S2 MDD</th><th>Core80+Sat 칼마</th><th>vs Core(0.60)</th></tr></thead>
+        <tbody><tr class=''><td><b>1·4·7·10월 (+0d)</b></td><td>+12.69% <span class='sub'>(0.64)</span></td><td class='danger'>-26.6%</td><td class='pos'>0.65</td><td><span class=pos>초과</span></td></tr><tr class=''><td><b>1·4·7·10월 (+5d)</b></td><td>+12.73% <span class='sub'>(0.64)</span></td><td class='danger'>-23.7%</td><td class='pos'>0.70</td><td><span class=pos>초과</span></td></tr><tr class=''><td><b>1·4·7·10월 (+10d)</b></td><td>+13.80% <span class='sub'>(0.68)</span></td><td class='danger'>-27.1%</td><td class='pos'>0.73</td><td><span class=pos>초과</span></td></tr><tr class=''><td><b>2·5·8·11월 (+0d)</b></td><td>+15.71% <span class='sub'>(0.73)</span></td><td class='danger'>-28.5%</td><td class='pos'>0.69</td><td><span class=pos>초과</span></td></tr><tr class=''><td><b>2·5·8·11월 (+5d)</b></td><td>+14.31% <span class='sub'>(0.70)</span></td><td class='danger'>-27.4%</td><td class='pos'>0.67</td><td><span class=pos>초과</span></td></tr><tr class=''><td><b>2·5·8·11월 (+10d)</b></td><td>+13.02% <span class='sub'>(0.63)</span></td><td class='danger'>-31.2%</td><td class='danger'>0.60</td><td><span class=danger>열위</span></td></tr><tr class='hl'><td><b>3·6·9·12월 (+0d)</b></td><td>+15.87% <span class='sub'>(0.75)</span></td><td class='danger'>-28.8%</td><td class='pos'>0.77</td><td><span class=pos>초과</span></td></tr><tr class=''><td><b>3·6·9·12월 (+5d)</b></td><td>+15.71% <span class='sub'>(0.79)</span></td><td class='danger'>-26.2%</td><td class='pos'>0.82</td><td><span class=pos>초과</span></td></tr><tr class=''><td><b>3·6·9·12월 (+10d)</b></td><td>+13.84% <span class='sub'>(0.71)</span></td><td class='danger'>-21.6%</td><td class='pos'>0.70</td><td><span class=pos>초과</span></td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <div class="section-title" style="margin-top:0;">Gate 5. 실행 지연 · 비용 3배 · 양도세(22%) 복합 고문 테스트</div>
+      <table>
+        <thead><tr><th>고문 조건</th><th>S2 CAGR</th><th>세후 추정(22%)</th><th>순샤프</th><th>MDD</th><th>Core80+S2 칼마</th></tr></thead>
+        <tbody><tr class='hl'><td><b>기준: t+1 종가 · 15bps</b></td><td>+15.87%</td><td class='pos'>+13.98%</td><td class='pos'>0.75</td><td class='danger'>-28.8%</td><td>0.77</td></tr><tr class=''><td><b>지연 1: t+2 종가 (1일 늦게 체결) · 15bps</b></td><td>+15.19%</td><td class='pos'>+13.29%</td><td class='pos'>0.72</td><td class='danger'>-30.2%</td><td>0.75</td></tr><tr class=''><td><b>지연 2: t+5 종가 (1주 늦게 체결) · 15bps</b></td><td>+16.96%</td><td class='pos'>+15.06%</td><td class='pos'>0.79</td><td class='danger'>-29.4%</td><td>0.81</td></tr><tr class=''><td><b>비용 2x: t+1 종가 · 편도 30bps (왕복 60bps)</b></td><td>+15.11%</td><td class='pos'>+13.26%</td><td class='pos'>0.71</td><td class='danger'>-28.9%</td><td>0.76</td></tr><tr class=''><td><b>비용 3.3x: t+1 종가 · 편도 50bps (왕복 100bps)</b></td><td>+14.10%</td><td class='pos'>+12.32%</td><td class='pos'>0.67</td><td class='danger'>-29.1%</td><td>0.75</td></tr><tr class=''><td><b>복합 고문: t+2 지연 + 편도 30bps + 22% 양도세</b></td><td>+14.43%</td><td class='pos'>+12.57%</td><td class='pos'>0.68</td><td class='danger'>-30.4%</td><td>0.74</td></tr></tbody>
+      </table>
+    </div>
+    <div class="panel">
+      <div class="section-title" style="margin-top:0;">Gate 6. 규칙 분해 (Ablation) &amp; 무작위 랭킹 50회 대조</div>
+      <table>
+        <thead><tr><th>제거/변형 규칙</th><th>S2 CAGR</th><th>순샤프</th><th>MDD</th><th>칼마 변화</th></tr></thead>
+        <tbody><tr class='hl'><td><b>원본 S2 (기준)</b></td><td>+15.87%</td><td class='pos'>0.75</td><td class='danger'>-28.8%</td><td>+0.00 <span class='sub'>(0.55)</span></td></tr><tr class=''><td><b>- 매출 가속(ΔYoY>0) 제거</b></td><td>+19.48%</td><td class='pos'>0.77</td><td class='danger'>-41.9%</td><td>-0.09 <span class='sub'>(0.47)</span></td></tr><tr class=''><td><b>- 마진 확장 제거</b></td><td>+15.32%</td><td class='pos'>0.71</td><td class='danger'>-31.9%</td><td>-0.07 <span class='sub'>(0.48)</span></td></tr><tr class=''><td><b>- OCF 흑자 제거</b></td><td>+17.15%</td><td class='pos'>0.76</td><td class='danger'>-28.8%</td><td>+0.04 <span class='sub'>(0.59)</span></td></tr><tr class=''><td><b>- Rule of 40≥35 제거</b></td><td>+18.14%</td><td class='pos'>0.78</td><td class='danger'>-36.3%</td><td>-0.05 <span class='sub'>(0.50)</span></td></tr><tr class=''><td><b>- 상승추세(Close>SMA200) 제거</b></td><td>+16.17%</td><td class='pos'>0.70</td><td class='danger'>-34.0%</td><td>-0.07 <span class='sub'>(0.48)</span></td></tr><tr class=''><td><b>- 버퍼 룰(24위) 제거</b></td><td>+16.09%</td><td class='pos'>0.75</td><td class='danger'>-27.1%</td><td>+0.04 <span class='sub'>(0.59)</span></td></tr><tr class=''><td><b>무작위 종목선정 50회 중앙값 (A+B+SMA200 내)</b></td><td>+16.47%</td><td class='pos'>0.79</td><td class='danger'>-26.9%</td><td>+0.06 <span class='sub'>(0.61)</span></td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="section-title">Gate 7. 고커버리지 최근 구간 (2020~2026 · 2022~2026) &amp; 3년 롤링 윈도우 승률</div>
+  <table>
+    <thead>
+      <tr>
+        <th>포트폴리오</th><th>최근 7년(20~26) CAGR (샤프 / MDD)</th>
+        <th>최근 5년(22~26 · 커버리지 95%+) CAGR (샤프 / MDD / 칼마)</th><th>3년 롤링 비교</th>
+      </tr>
+    </thead>
+    <tbody><tr class=' ctrl'><td><b>Core 100% (기준)</b></td><td>+13.19% <span class='sub'>(샤프 0.94 / MDD -18.1%)</span></td><td><b>+11.61%</b> <span class='sub'>(샤프 0.80 / MDD -17.1% / 칼마 0.68)</span></td><td class='sub'>기준선</td></tr><tr class=' hl'><td><b>Core 80% + S2 20% (제안)</b></td><td>+14.50% <span class='sub'>(샤프 0.95 / MDD -15.8%)</span></td><td><b>+12.73%</b> <span class='sub'>(샤프 0.81 / MDD -14.7% / 칼마 0.87)</span></td><td class='sub'>vs Core CAGR승률 81% · 칼마승률 70% · vs QQQ MDD방어 80%</td></tr><tr class=''><td><b>Core 80% + QQQ 20% (대조)</b></td><td>+14.41% <span class='sub'>(샤프 0.93 / MDD -21.6%)</span></td><td><b>+11.83%</b> <span class='sub'>(샤프 0.75 / MDD -20.8% / 칼마 0.57)</span></td><td class='sub'>ISA 무세금 대조군</td></tr><tr class=''><td><b>S2 위성 100% 단독</b></td><td>+18.71% <span class='sub'>(샤프 0.76 / MDD -28.8%)</span></td><td><b>+16.06%</b> <span class='sub'>(샤프 0.66 / MDD -28.8% / 칼마 0.56)</span></td><td class='sub'>고커버리지(22~26) 누락률 3.6%</td></tr><tr class=''><td><b>SPY 단순보유</b></td><td>+14.01% <span class='sub'>(샤프 0.66 / MDD -33.7%)</span></td><td><b>+10.51%</b> <span class='sub'>(샤프 0.54 / MDD -24.5% / 칼마 0.43)</span></td><td class='sub'>시장 벤치마크</td></tr></tbody>
+  </table>
+
+  <div class="note">
+    <b>[보수적 최종 해석 가이드]</b><br />
+    1) <b>7개 관문 중 6~7개 PASS</b>: 무료 데이터 한계를 감안하더라도 통계적 견고성이 매우 높아, 규칙을 완전 동결한 뒤 <b>6개월 실시간 봉인 전진 검증(또는 소액 파일럿)</b>으로 승격할 자격이 충분합니다.<br />
+    2) <b>4~5개 PASS</b>: 엣지는 존재하나 특정 조건(세금·생존자 편향·타이밍)에 민감하므로 <b>파라미터 평균화 앙상블</b>로 단순화하거나 <b>관찰용 스크리너</b>로만 활용하는 것이 안전합니다.<br />
+    3) <b>3개 이하 PASS</b>: 백테스트 과최적화 또는 생존자 편향 착시 비중이 크므로 위성 모델화를 중단하고 <b>기존 Core 100%(또는 ISA QQQ 20%)</b>를 유지합니다.
+  </div>
+</div>
+
+<script>
+const d = {"mc_labels": ["7.0~7.3%", "7.3~7.5%", "7.5~7.7%", "7.7~7.9%", "7.9~8.2%", "8.2~8.4%", "8.4~8.6%", "8.6~8.8%", "8.8~9.1%", "9.1~9.3%", "9.3~9.5%", "9.5~9.7%"], "mc_counts": [13, 34, 50, 88, 114, 142, 182, 132, 92, 73, 43, 17], "mc_colors": ["#ff7b72", "#ff7b72", "#ff7b72", "#ff7b72", "#ff7b72", "#ff7b72", "#ff7b72", "#ff7b72", "#ff7b72", "#ff7b72", "#ff7b72", "#ff7b72"], "tm_labels": ["1\u00b74\u00b77\u00b710\uc6d4 (+0d)", "1\u00b74\u00b77\u00b710\uc6d4 (+5d)", "1\u00b74\u00b77\u00b710\uc6d4 (+10d)", "2\u00b75\u00b78\u00b711\uc6d4 (+0d)", "2\u00b75\u00b78\u00b711\uc6d4 (+5d)", "2\u00b75\u00b78\u00b711\uc6d4 (+10d)", "3\u00b76\u00b79\u00b712\uc6d4 (+0d)", "3\u00b76\u00b79\u00b712\uc6d4 (+5d)", "3\u00b76\u00b79\u00b712\uc6d4 (+10d)"], "tm_calmars": [0.65, 0.7, 0.73, 0.69, 0.67, 0.6, 0.77, 0.82, 0.7], "tm_colors": ["#3fb950", "#3fb950", "#3fb950", "#3fb950", "#3fb950", "#ff7b72", "#58a6ff", "#3fb950", "#3fb950"], "tm_core_line": [0.62, 0.62, 0.62, 0.62, 0.62, 0.62, 0.62, 0.62, 0.62]};
+new Chart(document.getElementById('mcChart'), {
+  type: 'bar',
+  data: {
+    labels: d.mc_labels,
+    datasets: [{
+      label: '상폐 폭탄(-50% · 1,000회) Core80+S2 CAGR 분포',
+      data: d.mc_counts,
+      backgroundColor: d.mc_colors
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      title: { display: true, text: 'Gate 4: -50% 상폐 폭탄 1,000회 시 Core80+S2 CAGR 분포 (초록=Core 단독 초과)', color: '#c9d1d9', font: { size: 10.5 } },
+      legend: { display: false }
+    },
+    scales: {
+      x: { ticks: { color: '#8b949e', font: { size: 9 } }, grid: { color: '#262626' } },
+      y: { ticks: { color: '#8b949e', font: { size: 9.5 } }, grid: { color: '#262626' } }
+    }
+  }
+});
+
+new Chart(document.getElementById('timingChart'), {
+  type: 'bar',
+  data: {
+    labels: d.tm_labels,
+    datasets: [
+      { label: 'Core80+S2 칼마 (일정별)', data: d.tm_calmars, backgroundColor: d.tm_colors },
+      { label: 'Core 100% 기준 칼마', data: d.tm_core_line, type: 'line', borderColor: '#58a6ff', borderDash: [4,3], borderWidth: 1.8, pointRadius: 0 }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      title: { display: true, text: 'Gate 2-B: 리밸런싱 월·일자 이동(9일정) 시 Core80+S2 칼마비율 안정성', color: '#c9d1d9', font: { size: 10.5 } },
+      legend: { labels: { color: '#c9d1d9', font: { size: 9.5 }, boxWidth: 10 } }
+    },
+    scales: {
+      x: { ticks: { color: '#8b949e', font: { size: 9 } }, grid: { color: '#262626' } },
+      y: { ticks: { color: '#8b949e', font: { size: 9.5 } }, grid: { color: '#262626' } }
+    }
+  }
+});
+</script>
+</body>
+</html>
