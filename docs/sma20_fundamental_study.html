@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SMA 20 돌파 + SEC 펀더멘털 시점별(PIT) 결합 검증</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: #191919; color: #e6e6e6;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif;
+    padding: 8px; overflow-x: hidden;
+  }
+  .card { max-width: 1240px; margin: 0 auto; background: #202020; border: 1px solid #2e2e2e; border-radius: 10px; padding: 12px 14px; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .head h2 { font-size: 15px; font-weight: 700; color: #f3f3f3; }
+  .meta { font-size: 11px; color: #8b949e; }
+  .diag-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .pill { font-size: 10.5px; padding: 3px 8px; border-radius: 5px; background: #191919; border: 1px solid #2e2e2e; color: #c9d1d9; }
+  .pill.ok { border-color: #244a34; background: #16261d; color: #3fb950; font-weight: 600; }
+  .pill.warn { border-color: #4c3f1d; background: #262115; color: #e3b341; font-weight: 600; }
+  .pill.danger { border-color: #5a2626; background: #2b1818; color: #ff7b72; font-weight: 600; }
+  .pill.blue { border-color: #1f4266; background: #132030; color: #58a6ff; font-weight: 600; }
+  .section-title { font-size: 12px; font-weight: 700; color: #c9d1d9; margin: 12px 0 5px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+  .panel { background: #191919; border: 1px solid #2c2c2c; border-radius: 8px; padding: 8px 10px; }
+  .chart-box { background: #191919; border: 1px solid #2c2c2c; border-radius: 8px; padding: 8px; height: 230px; }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  th, td { padding: 4.5px 6px; border-bottom: 1px solid #2a2a2a; text-align: left; font-variant-numeric: tabular-nums; }
+  th { color: #8b949e; font-weight: 600; background: #1a1a1a; }
+  tr.hl { background: #17261d; }
+  tr.base { background: #1e2228; }
+  .pos { color: #3fb950; font-weight: 700; }
+  .ok { color: #58a6ff; font-weight: 700; }
+  .warn { color: #e3b341; font-weight: 700; }
+  .danger { color: #ff7b72; font-weight: 700; }
+  .sub { color: #8b949e; font-size: 10px; }
+  .note { margin-top: 10px; font-size: 10.5px; color: #8b949e; line-height: 1.55; background: #181818; border: 1px solid #2b2b2b; border-radius: 6px; padding: 8px 10px; }
+  @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="head">
+    <h2>SMA 20 → 50·100·200일선 돌파 + SEC EDGAR 시점별(PIT) 펀더멘털 결합 검증</h2>
+    <div class="meta">기간: 2016-01-04 ~ 2026-12-22 | 진입: t+1 종가 | 비용: 왕복 30bps | 공시 기준: filed ≤ 돌파일(선행편향 0%) | Updated: 2026-12-24 13:33 KST</div>
+  </div>
+
+  <div class="diag-bar"><span class='pill ok'>시점별(PIT) 무결성: PASS (전건 filed≤t 위반 0건 · AAPL 절단 스냅샷 36개 100% 일치)</span><span class='pill blue'>SEC 매칭률: 9,434/10,036건 (94.0%)</span><span class='pill warn'>최고 알파 조합(60D): A+B.풀게이트 (+1.35%p, t=+1.28)</span></div>
+
+  <div class="section-title">1. 핵심 결과: 펀더멘털 조합별 60거래일(3개월) 성과 &amp; 미충족 돌파군 대비 스프레드</div>
+  <table>
+    <thead>
+      <tr>
+        <th>펀더멘털 결합 조건 (SMA20 3선 돌파 + α)</th><th>표본 (월수)</th><th>상승확률</th>
+        <th>평균 (비용후)</th><th>중앙값</th><th>손익비</th><th>vs SPY (승률)</th>
+        <th>vs 비신호 S&amp;P500</th><th>월별 t (p값)</th><th>충족-미충족 스프레드 (t)</th><th>판정</th>
+      </tr>
+    </thead>
+    <tbody><tr class='base'><td><b>기준선: SEC 매칭 전체 돌파</b></td><td>9,162 <span class='sub'>(129m)</span></td><td><b>58.5%</b></td><td>+2.55% <span class='sub'>(+2.25%)</span></td><td>+2.56%</td><td>1.17</td><td class='danger'>-0.72%p <span class='sub'>(46.4%)</span></td><td class='danger'>-0.20%p</td><td>-1.32 <span class='sub'>(0.187)</span></td><td><span class='sub'>기준선</span></td><td><span class='warn'>유의성 없음 (노이즈)</span></td></tr><tr><td><b>A. 실적 가속형 (매출YoY≥15% & 가속)</b></td><td>1,247 <span class='sub'>(126m)</span></td><td><b>56.5%</b></td><td>+2.25% <span class='sub'>(+1.95%)</span></td><td>+2.21%</td><td>1.17</td><td class='danger'>-0.34%p <span class='sub'>(46.0%)</span></td><td class='danger'>-0.09%p</td><td>-0.15 <span class='sub'>(0.883)</span></td><td><span class='pos'>+0.13%p</span> <span class='sub'>(t=+0.20)</span></td><td><span class='warn'>유의성 없음 (노이즈)</span></td></tr><tr><td><b>B. 마진·퀄리티형 (마진확장 & OCF+ & Rule40≥35)</b></td><td>1,231 <span class='sub'>(124m)</span></td><td><b>55.1%</b></td><td>+2.75% <span class='sub'>(+2.45%)</span></td><td>+1.68%</td><td>1.31</td><td class='pos'>+0.16%p <span class='sub'>(47.0%)</span></td><td class='pos'>+0.49%p</td><td>+0.46 <span class='sub'>(0.642)</span></td><td><span class='pos'>+0.66%p</span> <span class='sub'>(t=+1.07)</span></td><td><span class='warn'>유의성 없음 (노이즈)</span></td></tr><tr class='hl'><td><b>A+B. 풀 혁신 게이트 (A & B 동시 충족)</b></td><td>477 <span class='sub'>(99m)</span></td><td><b>57.4%</b></td><td>+3.81% <span class='sub'>(+3.51%)</span></td><td>+2.69%</td><td>1.38</td><td class='pos'>+1.15%p <span class='sub'>(48.6%)</span></td><td class='pos'>+1.35%p</td><td>+1.28 <span class='sub'>(0.199)</span></td><td><span class='pos'>+1.54%p</span> <span class='sub'>(t=+1.53)</span></td><td><span class='warn'>유의성 없음 (노이즈)</span></td></tr><tr><td><b>C. 공시 직후 PEAD형 (공시 45일내 & 성장·마진확장)</b></td><td>1,970 <span class='sub'>(127m)</span></td><td><b>58.9%</b></td><td>+2.33% <span class='sub'>(+2.03%)</span></td><td>+2.65%</td><td>1.10</td><td class='danger'>-0.90%p <span class='sub'>(47.0%)</span></td><td class='danger'>-0.46%p</td><td>-2.13 <span class='sub'>(0.034)</span></td><td><span class='danger'>-0.88%p</span> <span class='sub'>(t=-1.62)</span></td><td><span class='danger'>유의한 음(-) 열위</span></td></tr><tr><td><b>D. 병목 턴어라운드형 (재고소진/선수금↑ & 마진확장)</b></td><td>1,836 <span class='sub'>(128m)</span></td><td><b>61.1%</b></td><td>+3.77% <span class='sub'>(+3.47%)</span></td><td>+3.63%</td><td>1.23</td><td class='pos'>+0.29%p <span class='sub'>(50.1%)</span></td><td class='pos'>+0.73%p</td><td>+1.12 <span class='sub'>(0.265)</span></td><td><span class='pos'>+2.07%p</span> <span class='sub'>(t=+1.45)</span></td><td><span class='warn'>유의성 없음 (노이즈)</span></td></tr><tr><td><b>D-2. 역배열 바닥탈출(SMA50<200) + 병목</b></td><td>593 <span class='sub'>(116m)</span></td><td><b>61.7%</b></td><td>+3.78% <span class='sub'>(+3.48%)</span></td><td>+3.56%</td><td>1.17</td><td class='pos'>+0.24%p <span class='sub'>(51.3%)</span></td><td class='pos'>+0.97%p</td><td>+1.10 <span class='sub'>(0.271)</span></td><td><span class='pos'>+1.96%p</span> <span class='sub'>(t=+1.17)</span></td><td><span class='warn'>유의성 없음 (노이즈)</span></td></tr><tr><td><b>대조군: 펀더멘털 부실 돌파 (역성장 또는 적자·마진악화)</b></td><td>2,698 <span class='sub'>(129m)</span></td><td><b>61.9%</b></td><td>+3.46% <span class='sub'>(+3.16%)</span></td><td>+3.46%</td><td>1.20</td><td class='danger'>-0.66%p <span class='sub'>(46.7%)</span></td><td class='danger'>-0.19%p</td><td>-1.24 <span class='sub'>(0.214)</span></td><td><span class='danger'>-0.04%p</span> <span class='sub'>(t=-0.07)</span></td><td><span class='warn'>유의성 없음 (노이즈)</span></td></tr></tbody>
+  </table>
+
+  <div class="grid-2">
+    <div class="chart-box"><canvas id="alphaChart"></canvas></div>
+    <div class="chart-box"><canvas id="oosChart"></canvas></div>
+  </div>
+
+  <div class="section-title">2. 외표본(OOS) 기간 일관성 검증 (전반기 2016~2021 vs 후반기 2022~2026 · 60일 보유 기준)</div>
+  <table>
+    <thead>
+      <tr>
+        <th>펀더멘털 결합 조건</th>
+        <th>전반기 표본</th><th>전반기 vs 비신호 (t)</th><th>전반기 vs SPY</th>
+        <th>후반기 표본</th><th>후반기 vs 비신호 (t)</th><th>후반기 vs SPY</th><th>OOS 일관성</th>
+      </tr>
+    </thead>
+    <tbody><tr class='base'><td><b>기준선: SEC 매칭 전체 돌파</b></td><td>4,838</td><td class='danger'>-0.14%p <span class='sub'>(t=-0.79)</span></td><td class='danger'>-0.24%p</td><td>4,324</td><td class='danger'>-0.25%p <span class='sub'>(t=-1.06)</span></td><td class='danger'>-1.25%p</td><td><span class='danger'>양 구간 열위(-)</span></td></tr><tr><td><b>A. 실적 가속형 (매출YoY≥15% & 가속)</b></td><td>672</td><td class='pos'>+0.42%p <span class='sub'>(t=-0.40)</span></td><td class='pos'>+0.21%p</td><td>575</td><td class='danger'>-0.68%p <span class='sub'>(t=+0.14)</span></td><td class='danger'>-0.97%p</td><td><span class='warn'>구간 불일치</span></td></tr><tr><td><b>B. 마진·퀄리티형 (마진확장 & OCF+ & Rule40≥35)</b></td><td>571</td><td class='pos'>+0.38%p <span class='sub'>(t=+0.07)</span></td><td class='pos'>+0.40%p</td><td>660</td><td class='pos'>+0.58%p <span class='sub'>(t=+0.65)</span></td><td class='danger'>-0.04%p</td><td><span class='pos'>양 구간 플러스(+)</span></td></tr><tr class='hl'><td><b>A+B. 풀 혁신 게이트 (A & B 동시 충족)</b></td><td>248</td><td class='pos'>+1.75%p <span class='sub'>(t=+0.59)</span></td><td class='pos'>+1.61%p</td><td>229</td><td class='pos'>+0.92%p <span class='sub'>(t=+1.17)</span></td><td class='pos'>+0.66%p</td><td><span class='pos'>양 구간 플러스(+)</span></td></tr><tr><td><b>C. 공시 직후 PEAD형 (공시 45일내 & 성장·마진확장)</b></td><td>965</td><td class='danger'>-0.79%p <span class='sub'>(t=-1.60)</span></td><td class='danger'>-1.10%p</td><td>1,005</td><td class='danger'>-0.14%p <span class='sub'>(t=-1.38)</span></td><td class='danger'>-0.72%p</td><td><span class='danger'>양 구간 열위(-)</span></td></tr><tr><td><b>D. 병목 턴어라운드형 (재고소진/선수금↑ & 마진확장)</b></td><td>917</td><td class='danger'>-0.22%p <span class='sub'>(t=+0.28)</span></td><td class='danger'>-0.27%p</td><td>919</td><td class='pos'>+1.68%p <span class='sub'>(t=+1.08)</span></td><td class='pos'>+0.86%p</td><td><span class='warn'>구간 불일치</span></td></tr><tr><td><b>D-2. 역배열 바닥탈출(SMA50<200) + 병목</b></td><td>255</td><td class='pos'>+0.42%p <span class='sub'>(t=+0.91)</span></td><td class='pos'>+0.06%p</td><td>338</td><td class='pos'>+1.39%p <span class='sub'>(t=+0.84)</span></td><td class='pos'>+0.38%p</td><td><span class='pos'>양 구간 플러스(+)</span></td></tr><tr><td><b>대조군: 펀더멘털 부실 돌파 (역성장 또는 적자·마진악화)</b></td><td>1,695</td><td class='danger'>-0.07%p <span class='sub'>(t=-0.90)</span></td><td class='pos'>+0.16%p</td><td>1,003</td><td class='danger'>-0.40%p <span class='sub'>(t=-0.85)</span></td><td class='danger'>-2.04%p</td><td><span class='danger'>양 구간 열위(-)</span></td></tr></tbody>
+  </table>
+
+  <div class="grid-2">
+    <div class="panel">
+      <div class="section-title" style="margin-top:0;">3. 다중 보유기간(20D~252D) 비교 — 핵심 4개 조합 (vs 비신호 S&amp;P500 &amp; 월별 t값)</div>
+      <table>
+        <thead><tr><th>조건</th><th>20D (1개월)</th><th>60D (3개월)</th><th>120D (6개월)</th><th>252D (1년)</th></tr></thead>
+        <tbody><tr><td><b>기준선 (전체)</b></td><td class='pos'>+0.02%p <span class='sub'>(t=+0.31)</span></td><td class='danger'>-0.20%p <span class='sub'>(t=-1.32)</span></td><td class='danger'>-0.20%p <span class='sub'>(t=-0.10)</span></td><td class='danger'>-0.74%p <span class='sub'>(t=-1.37)</span></td></tr><tr><td><b>A. 실적 가속</b></td><td class='pos'>+0.07%p <span class='sub'>(t=+0.42)</span></td><td class='danger'>-0.09%p <span class='sub'>(t=-0.15)</span></td><td class='pos'>+1.16%p <span class='sub'>(t=+1.15)</span></td><td class='pos'>+1.00%p <span class='sub'>(t=+0.96)</span></td></tr><tr><td><b>B. 마진·퀄리티</b></td><td class='pos'>+0.34%p <span class='sub'>(t=+1.04)</span></td><td class='pos'>+0.49%p <span class='sub'>(t=+0.46)</span></td><td class='pos'>+1.19%p <span class='sub'>(t=+1.43)</span></td><td class='pos'>+1.31%p <span class='sub'>(t=+1.11)</span></td></tr><tr><td><b>A+B. 풀 게이트</b></td><td class='pos'>+0.59%p <span class='sub'>(t=+1.63)</span></td><td class='pos'>+1.35%p <span class='sub'>(t=+1.28)</span></td><td class='pos'>+2.77%p <span class='sub'>(t=+1.69)</span></td><td class='pos'>+1.85%p <span class='sub'>(t=+1.88)</span></td></tr><tr><td><b>C. 공시 직후 PEAD</b></td><td class='danger'>-0.28%p <span class='sub'>(t=-1.57)</span></td><td class='danger'>-0.46%p <span class='sub'>(t=-2.13)</span></td><td class='danger'>-0.91%p <span class='sub'>(t=-1.85)</span></td><td class='danger'>-0.52%p <span class='sub'>(t=-0.50)</span></td></tr><tr><td><b>D. 병목 턴어라운드</b></td><td class='pos'>+0.20%p <span class='sub'>(t=+1.55)</span></td><td class='pos'>+0.73%p <span class='sub'>(t=+1.12)</span></td><td class='pos'>+1.25%p <span class='sub'>(t=+1.34)</span></td><td class='pos'>+2.47%p <span class='sub'>(t=+1.13)</span></td></tr></tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <div class="section-title" style="margin-top:0;">4. 최근 20거래일 돌파 종목 중 펀더멘털 매칭 현황 (참고용)</div>
+      <table>
+        <thead><tr><th>돌파일</th><th>티커</th><th>매출YoY (가속)</th><th>GPM/OPM Δ</th><th>Rule40</th><th>통과 태그</th></tr></thead>
+        <tbody><tr><td>2026-12-22</td><td><b>PLTR</b></td><td>+95.9% <span class='sub'>(+3.0)</span></td><td>+1.0 / +13.6</td><td>151.5</td><td><span class='pos'>A,B</span></td></tr><tr><td>2026-12-22</td><td><b>HUM</b></td><td>+32.8% <span class='sub'>(+5.7)</span></td><td>- / -21.5</td><td>77.1</td><td><span class='pos'>A</span></td></tr><tr><td>2026-12-22</td><td><b>CRWD</b></td><td>+28.3% <span class='sub'>(+2.5)</span></td><td>+0.8 / +5.0</td><td>59.6</td><td><span class='pos'>A,B,C</span></td></tr><tr><td>2026-12-21</td><td><b>MPWR</b></td><td>+63.1% <span class='sub'>(+15.6)</span></td><td>+0.2 / +3.3</td><td>79.4</td><td><span class='pos'>A,B,D</span></td></tr><tr><td>2026-12-21</td><td><b>ANET</b></td><td>+58.5% <span class='sub'>(+20.8)</span></td><td>-1.0 / +2.5</td><td>101.0</td><td><span class='pos'>A,B,D</span></td></tr><tr><td>2026-12-21</td><td><b>META</b></td><td>+26.1% <span class='sub'>(-1.9)</span></td><td>-2.7 / -20.0</td><td>37.9</td><td><span class='sub'>-</span></td></tr><tr><td>2026-12-21</td><td><b>FTNT</b></td><td>+20.5% <span class='sub'>(-5.1)</span></td><td>-1.8 / +2.2</td><td>64.6</td><td><span class='pos'>B</span></td></tr><tr><td>2026-12-21</td><td><b>WAB</b></td><td>+8.1% <span class='sub'>(-9.4)</span></td><td>+2.6 / +3.0</td><td>22.7</td><td><span class='sub'>-</span></td></tr><tr><td>2026-12-21</td><td><b>MTCH</b></td><td>-2.5% <span class='sub'>(-1.3)</span></td><td>+3.9 / +5.9</td><td>30.2</td><td><span class='sub'>-</span></td></tr><tr><td>2026-12-21</td><td><b>MOH</b></td><td>-3.4% <span class='sub'>(+1.4)</span></td><td>-0.2 / -0.2</td><td>-2.9</td><td><span class='sub'>-</span></td></tr><tr><td>2026-12-18</td><td><b>CSCO</b></td><td>+24.4% <span class='sub'>(+6.8)</span></td><td>-1.8 / +7.6</td><td>44.9</td><td><span class='pos'>A,B,C</span></td></tr><tr><td>2026-12-18</td><td><b>NOC</b></td><td>+6.7% <span class='sub'>(+1.6)</span></td><td>- / -0.5</td><td>15.5</td><td><span class='sub'>-</span></td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="note">
+    <b>[판정 기준 (Go / No-Go)]</b><br />
+    1) <b>충족-미충족 스프레드</b>: 같은 달(YYYY-MM)에 SMA20 돌파가 뜬 종목들끼리 비교했을 때, 해당 펀더멘털을 갖춘 종목이 갖추지 못한 종목보다 얼마나 더 올랐는지를 뜻합니다. 여기서 양(+)의 t값이 떠야 펀더멘털 필터의 순수 효과가 입증됩니다.<br />
+    2) <b>모델화 진행(Go) 조건</b>: ① <b>vs 비신호 S&amp;P500 월별 t ≥ +2.0 (p &lt; 0.05)</b>, ② <b>vs SPY 초과수익 플러스(+)</b>, ③ <b>전반기(2016~2021)·후반기(2022~2026) 모두 양(+)의 알파 유지</b> 3가지를 동시에 통과하는 조건만 실전 포트폴리오 모델로 승격합니다.
+  </div>
+</div>
+
+<script>
+const d = {"labels": ["\uc804\uccb4", "A.\uc2e4\uc801\uac00\uc18d", "B.\ud004\ub9ac\ud2f0", "A+B.\ud480\uac8c\uc774\ud2b8", "C.PEAD", "D.\ubcd1\ubaa9", "D2.\ubc14\ub2e5+\ubcd1\ubaa9", "\ub300\uc870\uad70(\ubd80\uc2e4)"], "ex_univ": [-0.2, -0.09, 0.49, 1.35, -0.46, 0.73, 0.97, -0.19], "ex_spy": [-0.72, -0.34, 0.16, 1.15, -0.9, 0.29, 0.24, -0.66], "oos_early": [-0.14, 0.42, 0.38, 1.75, -0.79, -0.22, 0.42, -0.07], "oos_late": [-0.25, -0.68, 0.58, 0.92, -0.14, 1.68, 1.39, -0.4]};
+new Chart(document.getElementById('alphaChart'), {
+  type: 'bar',
+  data: {
+    labels: d.labels,
+    datasets: [
+      { label: 'vs 비신호 S&P500 (%p)', data: d.ex_univ, backgroundColor: d.ex_univ.map(v => v >= 0 ? '#3fb950' : '#ff7b72') },
+      { label: 'vs SPY (%p)', data: d.ex_spy, backgroundColor: '#58a6ff' }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      title: { display: true, text: '조합별 60일(3개월) 초과수익 비교 (vs 비신호 S&P500 · vs SPY)', color: '#c9d1d9', font: { size: 11 } },
+      legend: { labels: { color: '#c9d1d9', font: { size: 9.5 }, boxWidth: 10 } }
+    },
+    scales: {
+      x: { ticks: { color: '#8b949e', font: { size: 9.5 } }, grid: { color: '#262626' } },
+      y: { ticks: { color: '#8b949e', font: { size: 10 }, callback: v => v + '%p' }, grid: { color: '#262626' } }
+    }
+  }
+});
+
+new Chart(document.getElementById('oosChart'), {
+  type: 'bar',
+  data: {
+    labels: d.labels,
+    datasets: [
+      { label: '전반기 2016~2021 vs 비신호 (%p)', data: d.oos_early, backgroundColor: '#58a6ff' },
+      { label: '후반기 2022~2026 vs 비신호 (%p)', data: d.oos_late, backgroundColor: '#ffa657' }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      title: { display: true, text: '전반기 vs 후반기 외표본(OOS) 알파 일관성 (60일 기준)', color: '#c9d1d9', font: { size: 11 } },
+      legend: { labels: { color: '#c9d1d9', font: { size: 9.5 }, boxWidth: 10 } }
+    },
+    scales: {
+      x: { ticks: { color: '#8b949e', font: { size: 9.5 } }, grid: { color: '#262626' } },
+      y: { ticks: { color: '#8b949e', font: { size: 10 }, callback: v => v + '%p' }, grid: { color: '#262626' } }
+    }
+  }
+});
+</script>
+</body>
+</html>
