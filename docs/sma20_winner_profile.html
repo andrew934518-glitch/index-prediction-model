@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SMA 20 돌파 승자 vs 패자 펀더멘털 역추적 프로파일</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #191919; color: #e6e6e6; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif; padding: 8px; }
+  .card { max-width: 1280px; margin: 0 auto; background: #202020; border: 1px solid #2e2e2e; border-radius: 10px; padding: 14px 16px; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .head h2 { font-size: 15.5px; font-weight: 700; color: #f3f3f3; }
+  .meta { font-size: 11px; color: #8b949e; }
+  .diag-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .pill { font-size: 10.5px; padding: 3px 8px; border-radius: 5px; background: #191919; border: 1px solid #2e2e2e; color: #c9d1d9; }
+  .pill.ok { border-color: #244a34; background: #16261d; color: #3fb950; font-weight: 600; }
+  .pill.blue { border-color: #1f4266; background: #132030; color: #58a6ff; font-weight: 600; }
+  .verdict-box { background: #18212b; border: 1px solid #26425f; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 11.5px; line-height: 1.6; }
+  .section-title { font-size: 12.2px; font-weight: 700; color: #c9d1d9; margin: 14px 0 6px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+  .chart-box { background: #191919; border: 1px solid #2c2c2c; border-radius: 8px; padding: 8px; height: 260px; }
+  table { width: 100%; border-collapse: collapse; font-size: 10.8px; }
+  th, td { padding: 5px 6px; border-bottom: 1px solid #2a2a2a; text-align: left; font-variant-numeric: tabular-nums; }
+  th { color: #8b949e; font-weight: 600; background: #1a1a1a; }
+  tr.hl { background: #17271d; }
+  tr.trap { background: #291a1a; }
+  .pos { color: #3fb950; font-weight: 700; }
+  .ok { color: #58a6ff; font-weight: 700; }
+  .warn { color: #e3b341; font-weight: 700; }
+  .danger { color: #ff7b72; font-weight: 700; }
+  .sub { color: #8b949e; font-size: 9.7px; }
+  .note { margin-top: 12px; font-size: 10.5px; color: #8b949e; line-height: 1.55; background: #181818; border: 1px solid #2b2b2b; border-radius: 6px; padding: 9px 11px; }
+  @media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="head">
+    <h2>SMA 20 3선 돌파 — 승자(상위 20%) vs 패자(하위 20%) 펀더멘털 역추적 프로파일</h2>
+    <div class="meta">Updated: 2026-12-24 21:07 KST | 타겟: 비신호 S&amp;P 500 대비 60D/120D 초과수익 | 군집 보정: 월별 코호트 t-검정</div>
+  </div>
+
+  <div class="diag-bar"><span class='pill blue'>기간: 2016-01-04 ~ 2026-09-28</span><span class='pill ok'>SEC 매칭 이벤트: 9,162건 / 전체 10,036건</span><span class='pill'>전반기 탐색(~2021): 4,838건 · 후반기 동결(2022~): 4,324건</span><span class='pill'>60D 타겟 기준: ex_univ_60</span></div>
+  <div class="verdict-box"><b>[1. 승자 vs 패자 최대 격차 지표 (60D 초과수익)]</b> <b>선수금-매출 갭 (선행수요 %p)</b> — 상위 20% 승자 중앙값 <b>-0.1</b> vs 하위 20% 패자 <b>-0.7</b> (승자가 0.6 더 높음, 효과크기 r=+0.072, p=0.00594).<br /><b>[2. 5분위 최강 변별력]</b> <b>최근 10-Q/K 공시 후 경과일</b> — Q5-Q1 60D 초과수익 스프레드 <b>+0.69%p</b> (월별 t=+1.54, 단조성 3/4, IC 전반기 +0.005 / 후반기 -0.010 · <span class='warn'>전·후반기 방향 불일치</span>).<br /><b>[3. 동결 외표본(2022~2026) 재현성]</b> 전반기(2016~2021) 자동 탐색 승자 규칙 4개 중 <b>0개</b>, 사전 정의 펀더멘털 조합 5개 중 <b>4개</b>가 후반기에도 플러스(+) 초과수익과 미충족 대비 우위를 유지했습니다.</div>
+
+  <div class="grid-2">
+    <div class="chart-box"><canvas id="qChart"></canvas></div>
+    <div class="chart-box"><canvas id="oosChart"></canvas></div>
+  </div>
+
+  <div class="section-title">1. 승자(60D 초과수익 상위 20%) vs 패자(하위 20%) 비모수 분포 비교</div>
+  <table>
+    <thead>
+      <tr>
+        <th>펀더멘털 지표</th><th>승자 중앙값 (IQR)</th><th>패자 중앙값 (IQR)</th>
+        <th>중앙값 격차</th><th>60D 효과크기(r)</th><th>Mann-Whitney p</th><th>120D 효과크기(r)</th>
+      </tr>
+    </thead>
+    <tbody><tr><td><b>선수금-매출 갭 (선행수요 %p)</b> <span class='sub'>[병목]</span></td><td><b>-0.1</b> <span class='sub'>(-10.0 ~ 12.9)</span></td><td>-0.7 <span class='sub'>(-14.5 ~ 9.4)</span></td><td class='pos'>+0.6</td><td class='pos'>+0.072</td><td class='pos'>0.00594</td><td>+0.035 <span class='sub'>(p=0.195)</span></td></tr><tr><td><b>선수금 증가율 YoY (%)</b> <span class='sub'>[병목]</span></td><td><b>7.8</b> <span class='sub'>(-1.6 ~ 19.6)</span></td><td>6.6 <span class='sub'>(-4.1 ~ 17.7)</span></td><td class='pos'>+1.1</td><td class='pos'>+0.056</td><td class='ok'>0.03436</td><td>+0.041 <span class='sub'>(p=0.128)</span></td></tr><tr><td><b>매출-재고 갭 (재고소진 %p)</b> <span class='sub'>[병목]</span></td><td><b>-0.6</b> <span class='sub'>(-12.6 ~ 9.1)</span></td><td>-0.8 <span class='sub'>(-9.9 ~ 9.7)</span></td><td class=''>+0.2</td><td class=''>-0.023</td><td class='sub'>0.3404</td><td>-0.014 <span class='sub'>(p=0.563)</span></td></tr><tr><td><b>매출총이익률 변화 ΔGPM (%p)</b> <span class='sub'>[수익성]</span></td><td><b>0.2</b> <span class='sub'>(-1.2 ~ 1.9)</span></td><td>0.2 <span class='sub'>(-1.2 ~ 1.6)</span></td><td class=''>-0.0</td><td class=''>+0.017</td><td class='sub'>0.4887</td><td>-0.010 <span class='sub'>(p=0.695)</span></td></tr><tr><td><b>매출 성장률 YoY (%)</b> <span class='sub'>[성장]</span></td><td><b>6.3</b> <span class='sub'>(-0.3 ~ 14.0)</span></td><td>6.2 <span class='sub'>(-0.3 ~ 14.3)</span></td><td class=''>+0.2</td><td class=''>-0.015</td><td class='sub'>0.4175</td><td>+0.013 <span class='sub'>(p=0.5)</span></td></tr><tr><td><b>최대 마진 개선 max(ΔGPM,ΔOPM)</b> <span class='sub'>[수익성]</span></td><td><b>0.7</b> <span class='sub'>(-1.0 ~ 3.3)</span></td><td>0.7 <span class='sub'>(-1.0 ~ 3.0)</span></td><td class=''>-0.0</td><td class=''>-0.013</td><td class='sub'>0.5237</td><td>-0.020 <span class='sub'>(p=0.325)</span></td></tr><tr><td><b>영업이익률 변화 ΔOPM (%p)</b> <span class='sub'>[수익성]</span></td><td><b>0.2</b> <span class='sub'>(-2.5 ~ 3.1)</span></td><td>0.2 <span class='sub'>(-2.2 ~ 2.9)</span></td><td class=''>+0.0</td><td class=''>-0.013</td><td class='sub'>0.5557</td><td>-0.024 <span class='sub'>(p=0.272)</span></td></tr><tr><td><b>매출 가속도 ΔYoY (%p)</b> <span class='sub'>[성장]</span></td><td><b>0.1</b> <span class='sub'>(-3.5 ~ 4.3)</span></td><td>0.1 <span class='sub'>(-3.8 ~ 4.3)</span></td><td class=''>+0.0</td><td class=''>+0.010</td><td class='sub'>0.5947</td><td>+0.019 <span class='sub'>(p=0.325)</span></td></tr><tr><td><b>Rule of 40 (성장+마진)</b> <span class='sub'>[질/복합]</span></td><td><b>21.9</b> <span class='sub'>(8.5 ~ 37.4)</span></td><td>20.6 <span class='sub'>(8.9 ~ 38.2)</span></td><td class=''>+1.2</td><td class=''>+0.002</td><td class='sub'>0.9015</td><td>+0.018 <span class='sub'>(p=0.345)</span></td></tr><tr><td><b>최근 10-Q/K 공시 후 경과일</b> <span class='sub'>[시차]</span></td><td><b>45.0</b> <span class='sub'>(21.0 ~ 72.0)</span></td><td>48.0 <span class='sub'>(20.0 ~ 71.0)</span></td><td class=''>-3.0</td><td class=''>+0.002</td><td class='sub'>0.9205</td><td>+0.039 <span class='sub'>(p=0.0455)</span></td></tr><tr><td><b>재고 증가율 YoY (%)</b> <span class='sub'>[병목]</span></td><td><b>6.1</b> <span class='sub'>(-3.2 ~ 17.3)</span></td><td>5.6 <span class='sub'>(-2.2 ~ 17.0)</span></td><td class=''>+0.5</td><td class=''>+0.001</td><td class='sub'>0.9624</td><td>+0.007 <span class='sub'>(p=0.777)</span></td></tr></tbody>
+  </table>
+
+  <div class="section-title">2. 5분위(Quintile) 단조성 · 월별 클러스터링 Q5-Q1 t-검정 · 전/후반기 Rank IC</div>
+  <table>
+    <thead>
+      <tr>
+        <th>지표</th><th>Q1(하위)</th><th>Q2</th><th>Q3</th><th>Q4</th><th>Q5(상위)</th>
+        <th>60D Q5-Q1</th><th>월별 t (p)</th><th>120D Q5-Q1</th><th>단조성</th><th>IC (전 / 후반기)</th>
+      </tr>
+    </thead>
+    <tbody><tr><td><b>최근 10-Q/K 공시 후 경과일</b></td><td class='danger'>-0.81%</td><td class='pos'>+0.15%</td><td class='pos'>+0.19%</td><td class='danger'>-0.38%</td><td class='danger'>-0.12%</td><td class='pos'>+0.69%p</td><td class='ok'>+1.54 <span class='sub'>(p=0.127)</span></td><td>+1.43%p</td><td>3/4</td><td>+0.005 / -0.010 <span class='warn'>불일치</span></td></tr><tr><td><b>최대 마진 개선 max(ΔGPM,ΔOPM)</b></td><td class='danger'>-0.24%</td><td class='danger'>-0.22%</td><td class='danger'>-0.74%</td><td class='danger'>-0.39%</td><td class='pos'>+0.42%</td><td class='pos'>+0.65%p</td><td class=''>+1.10 <span class='sub'>(p=0.273)</span></td><td>+1.13%p</td><td>3/4</td><td>-0.041 / +0.032 <span class='warn'>불일치</span></td></tr><tr><td><b>매출-재고 갭 (재고소진 %p)</b></td><td class='pos'>+0.86%</td><td class='danger'>-1.01%</td><td class='danger'>-0.11%</td><td class='pos'>+0.20%</td><td class='pos'>+0.27%</td><td class='danger'>-0.59%p</td><td class=''>-1.10 <span class='sub'>(p=0.273)</span></td><td>-0.15%p</td><td>1/4</td><td>-0.019 / +0.014 <span class='warn'>불일치</span></td></tr><tr><td><b>영업이익률 변화 ΔOPM (%p)</b></td><td class='danger'>-0.25%</td><td class='danger'>-0.36%</td><td class='danger'>-0.51%</td><td class='danger'>-0.44%</td><td class='pos'>+0.19%</td><td class='pos'>+0.43%p</td><td class=''>+1.03 <span class='sub'>(p=0.305)</span></td><td>+0.78%p</td><td>2/4</td><td>-0.037 / +0.025 <span class='warn'>불일치</span></td></tr><tr><td><b>매출 성장률 YoY (%)</b></td><td class='pos'>+0.11%</td><td class='danger'>-0.72%</td><td class='danger'>-0.21%</td><td class='danger'>-0.21%</td><td class='pos'>+0.06%</td><td class='danger'>-0.05%p</td><td class=''>+0.74 <span class='sub'>(p=0.462)</span></td><td>+1.14%p</td><td>2/4</td><td>+0.002 / -0.005 <span class='warn'>불일치</span></td></tr><tr><td><b>매출총이익률 변화 ΔGPM (%p)</b></td><td class='pos'>+0.06%</td><td class='danger'>-0.17%</td><td class='danger'>-0.52%</td><td class='danger'>-0.54%</td><td class='pos'>+1.08%</td><td class='pos'>+1.03%p</td><td class=''>+0.70 <span class='sub'>(p=0.485)</span></td><td>+0.68%p</td><td>1/4</td><td>-0.043 / +0.067 <span class='warn'>불일치</span></td></tr><tr><td><b>Rule of 40 (성장+마진)</b></td><td class='pos'>+0.09%</td><td class='danger'>-0.49%</td><td class='danger'>-0.57%</td><td class='pos'>+0.16%</td><td class='danger'>-0.22%</td><td class='danger'>-0.31%p</td><td class=''>+0.34 <span class='sub'>(p=0.734)</span></td><td>+0.27%p</td><td>3/4</td><td>+0.010 / -0.011 <span class='warn'>불일치</span></td></tr><tr><td><b>매출 가속도 ΔYoY (%p)</b></td><td class='danger'>-0.67%</td><td class='danger'>-0.16%</td><td class='danger'>-0.30%</td><td class='danger'>-0.28%</td><td class='pos'>+0.42%</td><td class='pos'>+1.09%p</td><td class=''>+0.23 <span class='sub'>(p=0.817)</span></td><td>+1.51%p</td><td>3/4</td><td>+0.039 / +0.010 <span class='pos'>일치</span></td></tr><tr><td><b>재고 증가율 YoY (%)</b></td><td class='pos'>+0.57%</td><td class='danger'>-0.19%</td><td class='danger'>-0.08%</td><td class='danger'>-0.35%</td><td class='pos'>+0.25%</td><td class='danger'>-0.32%p</td><td class=''>-0.14 <span class='sub'>(p=0.889)</span></td><td>+0.12%p</td><td>2/4</td><td>-0.016 / -0.017 <span class='pos'>일치</span></td></tr><tr><td><b>선수금-매출 갭 (선행수요 %p)</b></td><td class='danger'>-0.36%</td><td class='pos'>+0.26%</td><td class='danger'>-0.12%</td><td class='pos'>+0.41%</td><td class='pos'>+0.79%</td><td class='pos'>+1.15%p</td><td class=''>-0.12 <span class='sub'>(p=0.906)</span></td><td>+0.36%p</td><td>3/4</td><td>+0.024 / +0.059 <span class='pos'>일치</span></td></tr><tr><td><b>선수금 증가율 YoY (%)</b></td><td class='danger'>-0.12%</td><td class='danger'>-0.31%</td><td class='pos'>+0.28%</td><td class='pos'>+0.25%</td><td class='pos'>+0.88%</td><td class='pos'>+1.00%p</td><td class=''>+0.01 <span class='sub'>(p=0.993)</span></td><td>+1.03%p</td><td>2/4</td><td>+0.016 / +0.050 <span class='pos'>일치</span></td></tr></tbody>
+  </table>
+
+  <div class="section-title">2-B. 핵심 이진(Yes/No) 펀더멘털·시차 조건 비교 (60D 초과수익)</div>
+  <table>
+    <thead>
+      <tr><th>조건</th><th>충족 그룹</th><th>미충족 그룹</th><th>스프레드</th><th>월별 t (p)</th><th>전반기 / 후반기 스프레드</th></tr>
+    </thead>
+    <tbody><tr><td><b>영업현금흐름(OCF) 흑자</b></td><td>OCF > 0: <b>-0.25%</b> <span class='sub'>(n=7,926, 승률 47.8%)</span></td><td>OCF ≤ 0: +1.62% <span class='sub'>(n=152, 승률 50.7%)</span></td><td class='danger'>-1.87%p</td><td class=''>-1.09 <span class='sub'>(p=0.278)</span></td><td>전 +1.89 / 후 -7.92</td></tr><tr><td><b>마진 확장 (ΔGPM>0 or ΔOPM>0)</b></td><td>확장: <b>-0.24%</b> <span class='sub'>(n=4,911, 승률 47.6%)</span></td><td>비확장: -0.22% <span class='sub'>(n=3,043, 승률 47.9%)</span></td><td class='danger'>-0.02%p</td><td class=''>+0.41 <span class='sub'>(p=0.684)</span></td><td>전 -0.98 / 후 +1.08</td></tr><tr><td><b>공시 직후 45일 이내 돌파 (함정 체크)</b></td><td>≤45일: <b>-0.16%</b> <span class='sub'>(n=4,655, 승률 49.1%)</span></td><td>>45일: -0.23% <span class='sub'>(n=4,507, 승률 47.0%)</span></td><td class='pos'>+0.08%p</td><td class=''>-1.09 <span class='sub'>(p=0.280)</span></td><td>전 -0.05 / 후 +0.22</td></tr><tr><td><b>돌파 추세 맥락 (정배열 vs 역배열)</b></td><td>정배열: <b>-0.40%</b> <span class='sub'>(n=5,598, 승률 47.3%)</span></td><td>역배열: +0.12% <span class='sub'>(n=3,564, 승률 49.3%)</span></td><td class='danger'>-0.52%p</td><td class=''>-1.06 <span class='sub'>(p=0.293)</span></td><td>전 -1.54 / 후 +0.51</td></tr></tbody>
+  </table>
+
+  <div class="section-title">3. 돌파 맥락 분리: 정배열 재돌파(SMA50 ≥ SMA200) vs 역배열 바닥탈출(SMA50 &lt; SMA200)</div>
+  <table>
+    <thead>
+      <tr><th>펀더멘털 지표</th><th>정배열 돌파 (상위20%-하위20% · IC)</th><th>역배열 바닥탈출 (상위20%-하위20% · IC)</th><th>맥락 간 격차 (정배열-역배열)</th></tr>
+    </thead>
+    <tbody><tr><td><b>선수금-매출 갭 (선행수요 %p)</b></td><td class=''>+0.40%p <span class='sub'>(IC +0.030)</span></td><td class='pos'>+2.11%p <span class='sub'>(IC +0.064)</span></td><td>-1.72%p</td></tr><tr><td><b>선수금 증가율 YoY (%)</b></td><td class='pos'>+1.55%p <span class='sub'>(IC +0.054)</span></td><td class=''>+0.31%p <span class='sub'>(IC +0.016)</span></td><td>+1.25%p</td></tr><tr><td><b>매출총이익률 변화 ΔGPM (%p)</b></td><td class='pos'>+1.45%p <span class='sub'>(IC +0.007)</span></td><td class='pos'>+1.51%p <span class='sub'>(IC +0.026)</span></td><td>-0.06%p</td></tr><tr><td><b>매출 성장률 YoY (%)</b></td><td class='pos'>+0.88%p <span class='sub'>(IC +0.014)</span></td><td class='danger'>-1.48%p <span class='sub'>(IC -0.020)</span></td><td>+2.36%p</td></tr><tr><td><b>최대 마진 개선 max(ΔGPM,ΔOPM)</b></td><td class='pos'>+1.36%p <span class='sub'>(IC +0.005)</span></td><td class=''>+0.04%p <span class='sub'>(IC -0.018)</span></td><td>+1.32%p</td></tr><tr><td><b>매출-재고 갭 (재고소진 %p)</b></td><td class=''>+0.01%p <span class='sub'>(IC +0.003)</span></td><td class='danger'>-1.29%p <span class='sub'>(IC -0.003)</span></td><td>+1.30%p</td></tr><tr><td><b>Rule of 40 (성장+마진)</b></td><td class=''>+0.17%p <span class='sub'>(IC +0.004)</span></td><td class='danger'>-1.27%p <span class='sub'>(IC -0.004)</span></td><td>+1.44%p</td></tr><tr><td><b>매출 가속도 ΔYoY (%p)</b></td><td class='pos'>+1.26%p <span class='sub'>(IC +0.034)</span></td><td class=''>-0.02%p <span class='sub'>(IC +0.019)</span></td><td>+1.29%p</td></tr><tr><td><b>재고 증가율 YoY (%)</b></td><td class=''>+0.11%p <span class='sub'>(IC -0.002)</span></td><td class='danger'>-1.22%p <span class='sub'>(IC -0.035)</span></td><td>+1.33%p</td></tr><tr><td><b>영업이익률 변화 ΔOPM (%p)</b></td><td class='pos'>+1.22%p <span class='sub'>(IC +0.005)</span></td><td class='danger'>-0.83%p <span class='sub'>(IC -0.022)</span></td><td>+2.05%p</td></tr><tr><td><b>최근 10-Q/K 공시 후 경과일</b></td><td class='pos'>+1.07%p <span class='sub'>(IC +0.010)</span></td><td class=''>+0.11%p <span class='sub'>(IC -0.018)</span></td><td>+0.96%p</td></tr></tbody>
+  </table>
+
+  <div class="section-title">4-A. 전반기(2016~2021) 자동 탐색 규칙(얕은 트리) → 후반기(2022~2026) 동결 검증</div>
+  <table>
+    <thead>
+      <tr><th>탐색 규칙 (전반기 데이터만 사용)</th><th>전반기 60D 초과</th><th>후반기 60D 동결</th><th>후반기 미충족 대비 스프레드</th><th>후반기 승률 / 손익비</th><th>동결 판정</th></tr>
+    </thead>
+    <tbody><tr><td><b>탐색 승자 #1 (D3)</b><br /><span class='sub'>is_uptrend==0 AND rev_yoy <= -24.7</span></td><td>90건 · <b>+7.85%</b> <span class='sub'>(스프레드 +8.14)</span></td><td>37건 · <b class='danger'>-3.72%</b> <span class='sub'>(120D -9.41%)</span></td><td class='danger'>-3.49%p <span class='sub'>(t=-1.00)</span></td><td>32.4% / 1.43</td><td><span class='warn'>OOS 약화</span></td></tr><tr><td><b>탐색 승자 #2 (D2)</b><br /><span class='sub'>is_uptrend==0 AND rev_yoy <= -17.4</span></td><td>136건 · <b>+6.12%</b> <span class='sub'>(스프레드 +6.44)</span></td><td>64건 · <b class='danger'>-2.32%</b> <span class='sub'>(120D -5.43%)</span></td><td class='danger'>-2.09%p <span class='sub'>(t=-0.82)</span></td><td>45.3% / 0.98</td><td><span class='warn'>OOS 약화</span></td></tr><tr><td><b>탐색 승자 #3 (D3)</b><br /><span class='sub'>is_uptrend==0 AND rev_yoy > -24.7 AND rev_accel > -0.5</span></td><td>819건 · <b>+1.21%</b> <span class='sub'>(스프레드 +1.63)</span></td><td>925건 · <b class='danger'>-0.27%</b> <span class='sub'>(120D -1.04%)</span></td><td class='danger'>-0.02%p <span class='sub'>(t=-0.73)</span></td><td>54.5% / 1.20</td><td><span class='warn'>OOS 약화</span></td></tr><tr><td><b>탐색 승자 #4 (D3)</b><br /><span class='sub'>is_uptrend==1 AND rev_accel > -12.8 AND def_minus_rev <= -2.6</span></td><td>490건 · <b>+0.89%</b> <span class='sub'>(스프레드 +1.15)</span></td><td>667건 · <b class='danger'>-0.06%</b> <span class='sub'>(120D +0.19%)</span></td><td class='pos'>+0.23%p <span class='sub'>(t=+0.94)</span></td><td>53.2% / 1.27</td><td><span class='warn'>OOS 약화</span></td></tr><tr class='trap'><td><b>탐색 함정 #1 (D3)</b><br /><span class='sub'>is_uptrend==1 AND rev_accel <= -12.8 AND days_since_filed <= 35.5</span></td><td>96건 · <b>-6.19%</b> <span class='sub'>(스프레드 -6.17)</span></td><td>50건 · <b class='danger'>-0.78%</b> <span class='sub'>(120D -2.28%)</span></td><td class='danger'>-0.54%p <span class='sub'>(t=-0.23)</span></td><td>48.0% / 1.13</td><td><span class='danger'>함정 재현</span></td></tr><tr class='trap'><td><b>탐색 함정 #2 (D2)</b><br /><span class='sub'>is_uptrend==1 AND rev_accel <= -12.8</span></td><td>230건 · <b>-2.66%</b> <span class='sub'>(스프레드 -2.64)</span></td><td>179건 · <b class='danger'>-1.58%</b> <span class='sub'>(120D -1.28%)</span></td><td class='danger'>-1.38%p <span class='sub'>(t=-2.36)</span></td><td>39.1% / 1.25</td><td><span class='danger'>함정 재현</span></td></tr><tr class='trap'><td><b>탐색 함정 #3 (D3)</b><br /><span class='sub'>is_uptrend==1 AND rev_accel > -12.8 AND def_minus_rev > -2.6</span></td><td>692건 · <b>-0.71%</b> <span class='sub'>(스프레드 -0.66)</span></td><td>635건 · <b class='pos'>+0.41%</b> <span class='sub'>(120D -0.30%)</span></td><td class='pos'>+0.78%p <span class='sub'>(t=-0.20)</span></td><td>59.5% / 1.18</td><td><span class='warn'>OOS 약화</span></td></tr></tbody>
+  </table>
+
+  <div class="section-title">4-B. 주요 펀더멘털 가설 조합 — 전반기 vs 후반기(2022~2026) 교차검증</div>
+  <table>
+    <thead>
+      <tr><th>펀더멘털 조합</th><th>전반기 60D 초과</th><th>후반기 60D 동결</th><th>후반기 미충족 대비 스프레드</th><th>후반기 승률 / 손익비</th><th>동결 판정</th></tr>
+    </thead>
+    <tbody><tr class='hl'><td><b>기존 A+B (고성장·가속·마진·OCF·R40≥35)</b><br /><span class='sub'>rev_yoy≥15 & rev_accel>0 & margin_exp & ocf_pos & rule40≥35</span></td><td>248건 · <b>+1.75%</b> <span class='sub'>(스프레드 +2.00)</span></td><td>229건 · <b class='pos'>+0.92%</b> <span class='sub'>(120D +1.75%)</span></td><td class='pos'>+1.24%p <span class='sub'>(t=+1.52)</span></td><td>48.9% / 1.32</td><td><span class='pos'>OOS 재현</span></td></tr><tr class='hl'><td><b>A+B + 공시 45일 경과 (선반영 배제)</b><br /><span class='sub'>A+B 조건 AND days_since_filed > 45</span></td><td>148건 · <b>+1.12%</b> <span class='sub'>(스프레드 +1.30)</span></td><td>111건 · <b class='pos'>+1.91%</b> <span class='sub'>(120D +4.12%)</span></td><td class='pos'>+2.22%p <span class='sub'>(t=+1.66)</span></td><td>46.8% / 1.49</td><td><span class='pos'>OOS 재현</span></td></tr><tr><td><b>Rule of 40 ≥ 40 + OCF 흑자 + 마진확장</b><br /><span class='sub'>rule40≥40 & ocf_pos==1 & margin_exp==1</span></td><td>455건 · <b>+0.59%</b> <span class='sub'>(스프레드 +0.81)</span></td><td>527건 · <b class='danger'>-0.03%</b> <span class='sub'>(120D +0.14%)</span></td><td class='pos'>+0.26%p <span class='sub'>(t=+0.38)</span></td><td>48.8% / 1.29</td><td><span class='warn'>OOS 약화</span></td></tr><tr class='hl'><td><b>고성장·가속(≥15%) + 재고소진(매출>재고+5%p)</b><br /><span class='sub'>rev_yoy≥15 & rev_accel>0 & rev_minus_inv>5</span></td><td>246건 · <b>+0.52%</b> <span class='sub'>(스프레드 +0.70)</span></td><td>195건 · <b class='pos'>+1.58%</b> <span class='sub'>(120D +4.37%)</span></td><td class='pos'>+1.92%p <span class='sub'>(t=+1.21)</span></td><td>47.7% / 1.61</td><td><span class='pos'>OOS 재현</span></td></tr><tr class='hl'><td><b>역배열 바닥탈출 + 병목(재고/선수금) + 마진확장 (D-2)</b><br /><span class='sub'>is_uptrend==0 & (rev_minus_inv>5 | def_minus_rev>5) & margin_exp==1</span></td><td>287건 · <b>+0.24%</b> <span class='sub'>(스프레드 +0.41)</span></td><td>372건 · <b class='pos'>+1.40%</b> <span class='sub'>(120D +1.08%)</span></td><td class='pos'>+1.81%p <span class='sub'>(t=+0.92)</span></td><td>58.9% / 1.20</td><td><span class='pos'>OOS 재현</span></td></tr><tr class='trap'><td><b>대표 함정: 공시 직후 45일 이내 + 정배열 추격</b><br /><span class='sub'>days_since_filed≤45 & is_uptrend==1</span></td><td>1,495건 · <b>-0.85%</b> <span class='sub'>(스프레드 -1.03)</span></td><td>1,196건 · <b class='danger'>-0.11%</b> <span class='sub'>(120D -0.85%)</span></td><td class='pos'>+0.20%p <span class='sub'>(t=-1.56)</span></td><td>57.8% / 1.16</td><td><span class='warn'>OOS 약화</span></td></tr><tr class='trap'><td><b>대표 함정: 역성장(<0%) + 마진축소/OCF적자</b><br /><span class='sub'>rev_yoy<0 & (margin_exp==0 | ocf_pos==0)</span></td><td>616건 · <b>+0.86%</b> <span class='sub'>(스프레드 +1.15)</span></td><td>422건 · <b class='danger'>-0.60%</b> <span class='sub'>(120D -0.39%)</span></td><td class='danger'>-0.39%p <span class='sub'>(t=-0.55)</span></td><td>48.6% / 1.31</td><td><span class='danger'>함정 재현</span></td></tr></tbody>
+  </table>
+
+  <div class="note">
+    <b>[해석 가이드]</b><br />
+    1) <b>효과크기(Rank-Biserial r)</b>가 양수(+)이고 p &lt; 0.05이면 돌파 후 진짜 오른 종목이 해당 지표에서 유의미하게 높았음을 뜻합니다(음수면 낮을수록 유리).<br />
+    2) <b>진짜 펀더멘털 기준 판정 3원칙</b>: ① 5분위 수익률이 Q1→Q5로 계단식 증가(단조성 ≥ 3/4), ② 월별 클러스터링 |t| ≥ 2.0, ③ 전반기(2016~2021)와 후반기(2022~2026)의 Rank IC 부호 및 OOS 스프레드가 동일하게 유지될 것.
+  </div>
+</div>
+
+<script>
+const qData = {"labels": ["Q1 (하위20%)", "Q2", "Q3", "Q4", "Q5 (상위20%)"], "datasets": [{"label": "최근 10-Q/K 공시 후 경과일", "data": [-0.81, 0.15, 0.19, -0.38, -0.12]}, {"label": "최대 마진 개선 max", "data": [-0.24, -0.22, -0.74, -0.39, 0.42]}, {"label": "매출-재고 갭", "data": [0.86, -1.01, -0.11, 0.2, 0.27]}, {"label": "영업이익률 변화 ΔOPM", "data": [-0.25, -0.36, -0.51, -0.44, 0.19]}]};
+const oosData = {"labels": ["기존 A+B (고성장·가속·마진·OCF·", "A+B + 공시 45일 경과 (선반영 배", "Rule of 40 ≥ 40 + OCF ", "고성장·가속(≥15%) + 재고소진(매출", "역배열 바닥탈출 + 병목(재고/선수금) ", "대표 함정: 공시 직후 45일 이내 + ", "대표 함정: 역성장(<0%) + 마진축소", "탐색 승자 #1 (D3)", "탐색 승자 #2 (D2)", "탐색 승자 #3 (D3)"], "is_vals": [1.75, 1.12, 0.59, 0.52, 0.24, -0.85, 0.86, 7.85, 6.12, 1.21], "oos_vals": [0.92, 1.91, -0.03, 1.58, 1.4, -0.11, -0.6, -3.72, -2.32, -0.27]};
+const colors = ['#3fb950', '#58a6ff', '#d2a8ff', '#ffa657'];
+
+new Chart(document.getElementById('qChart'), {
+  type: 'bar',
+  data: {
+    labels: qData.labels,
+    datasets: qData.datasets.map((ds, i) => ({
+      label: ds.label,
+      data: ds.data,
+      backgroundColor: colors[i % colors.length] + 'bb',
+      borderColor: colors[i % colors.length],
+      borderWidth: 1
+    }))
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      title: { display: true, text: '핵심 4대 지표 5분위별 60D 초과수익률(%) — 단조성 확인', color: '#c9d1d9', font: { size: 11 } },
+      legend: { labels: { color: '#c9d1d9', font: { size: 9.5 }, boxWidth: 10 } }
+    },
+    scales: {
+      x: { ticks: { color: '#8b949e', font: { size: 9.5 } }, grid: { color: '#262626' } },
+      y: { ticks: { color: '#8b949e', font: { size: 9.5 }, callback: v => v + '%' }, grid: { color: '#262626' } }
+    }
+  }
+});
+
+new Chart(document.getElementById('oosChart'), {
+  type: 'bar',
+  data: {
+    labels: oosData.labels,
+    datasets: [
+      { label: '전반기 탐색 (2016~2021)', data: oosData.is_vals, backgroundColor: '#58a6ffaa', borderColor: '#58a6ff', borderWidth: 1 },
+      { label: '후반기 동결 (2022~2026)', data: oosData.oos_vals, backgroundColor: '#3fb950cc', borderColor: '#3fb950', borderWidth: 1 }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      title: { display: true, text: '규칙별 60D 초과수익률(%) — 전반기 vs 후반기 동결 재현성', color: '#c9d1d9', font: { size: 11 } },
+      legend: { labels: { color: '#c9d1d9', font: { size: 9.5 }, boxWidth: 10 } }
+    },
+    scales: {
+      x: { ticks: { color: '#8b949e', font: { size: 8.8 } }, grid: { color: '#262626' } },
+      y: { ticks: { color: '#8b949e', font: { size: 9.5 }, callback: v => v + '%' }, grid: { color: '#262626' } }
+    }
+  }
+});
+</script>
+</body>
+</html>
