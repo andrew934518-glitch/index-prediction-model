@@ -1,0 +1,40 @@
+name: Run S2 Conservative Robustness Audit
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  run-s2-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Restore Price Cache
+        uses: actions/cache@v4
+        with:
+          path: cache_sma20_study
+          key: sma20-study-cache-v1
+      - name: Restore SEC PIT Cache
+        uses: actions/cache@v4
+        with:
+          path: cache_sec_sma20
+          key: sec-sma20-pit-cache-v1
+      - name: Install dependencies
+        run: pip install yfinance pandas numpy requests scipy
+      - name: Run 7-Gate Conservative Robustness Audit
+        run: python validate_s2_robustness.py
+      - name: Commit & Push Robustness Audit Report
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/s2_robustness_audit.html s2_robustness_summary.json
+          if ! git diff --staged --quiet; then
+            git commit -m "Update S2 7-Gate Conservative Robustness Audit"
+            git pull --rebase
+            git push
+          fi
