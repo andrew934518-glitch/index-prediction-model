@@ -1,10 +1,13 @@
-name: Compare 2-ETF vs 3-ETF CTA
+name: Run Core + CTA Satellite Backtest
 
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
-  compare-cta:
+  run-core-cta-backtest:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -13,5 +16,17 @@ jobs:
           python-version: '3.11'
       - name: Install dependencies
         run: pip install yfinance pandas numpy
-      - name: Run 2-ETF vs 3-ETF Comparison
+      - name: Run Core + CTA Satellite Verification
+        run: python backtest_core_cta_satellite.py
+      - name: Compare 2-ETF vs 3-ETF CTA
         run: python compare_cta_2etf_vs_3etf.py
+      - name: Commit & Push Report
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/core_cta_satellite_report.html docs/cta_2etf_vs_3etf_report.html core_cta_satellite_summary.csv
+          if ! git diff --staged --quiet; then
+            git commit -m "Update Core + CTA Satellite & 2-ETF vs 3-ETF report"
+            git pull --rebase
+            git push
+          fi
