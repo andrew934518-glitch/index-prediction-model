@@ -1,10 +1,7 @@
 name: Sync KIS ISA to Notion
 
 on:
-  schedule:
-    - cron: '55 22 * * 1-5'  # 화–토 07:55 KST (미국장 마감 & 모델 시그널 갱신 직후)
-    - cron: '40 6 * * 1-5'   # 월–금 15:40 KST (한국장 마감 직후 한투 ISA 평가금 반영)
-  workflow_dispatch:          # 필요할 때 GitHub 웹·앱에서 수동 즉시 실행
+  workflow_dispatch:         # cron-job.org 정시 호출 및 수동 즉시 실행용
 
 jobs:
   sync-notion:
