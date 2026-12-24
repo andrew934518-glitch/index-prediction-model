@@ -1,0 +1,17 @@
+name: Compare 2-ETF vs 3-ETF CTA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  compare-cta:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: pip install yfinance pandas numpy
+      - name: Run 2-ETF vs 3-ETF Comparison
+        run: python compare_cta_2etf_vs_3etf.py
