@@ -1515,9 +1515,9 @@ def main() -> None:
     OUT_HTML.write_text(html, encoding="utf-8")
     OUT_JSON.write_text(json.dumps({
         "updated": now_str,
-        "pass_count": pass_cnt,
+        "pass_count": int(pass_cnt),
         "total_gates": 7,
-        "gates": [{"id": g[0], "name": g[1], "result": g[2], "pass": g[4]} for g in gates],
+        "gates": [{"id": g[0], "name": g[1], "result": g[2], "pass": bool(g[4])} for g in gates],
     }, ensure_ascii=False, indent=2), encoding="utf-8")
 
     print(f"\n================ S2 7대 보수적 감사 결과: {pass_cnt}/7 PASS ================")
