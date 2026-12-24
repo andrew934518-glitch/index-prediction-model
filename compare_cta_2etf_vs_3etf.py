@@ -210,8 +210,8 @@ def main() -> None:
     idx_sync = idx_sync[idx_sync >= pd.Timestamp("2022-04-04")]
 
     def eval_block(idx: pd.DatetimeIndex, include_singles: bool = False) -> tuple[list[tuple], dict]:
-        c, c_to, sp = core_r.loc[idx], core_to.loc[idx], spy_r.loc[idx]
-        b2, b3 = bask_2.loc[idx], bask_3.loc[idx]
+        c, c_to, sp = core_r.reindex(idx), core_to.reindex(idx), spy_r.reindex(idx)
+        b2, b3 = bask_2.reindex(idx), bask_3.reindex(idx)
 
         r2, to2, h2 = simulate_blend(c, b2, 0.20, BAND_THRESHOLD, COST_BPS, c_to)
         r3, to3, h3 = simulate_blend(c, b3, 0.20, BAND_THRESHOLD, COST_BPS, c_to)
@@ -223,9 +223,9 @@ def main() -> None:
             ("Core 80% + 2종 (비용 2배 20bps 스트레스)", calc_metrics(r2_20, to2_20), h2_20, ""),
         ]
         if include_singles:
-            rd, tod, hd = simulate_blend(c, dbmf_r.loc[idx], 0.20, BAND_THRESHOLD, COST_BPS, c_to)
-            rc, toc, hc = simulate_blend(c, cta_r.loc[idx], 0.20, BAND_THRESHOLD, COST_BPS, c_to)
-            rk, tok, hk = simulate_blend(c, kmlm_r.loc[idx], 0.20, BAND_THRESHOLD, COST_BPS, c_to)
+            rd, tod, hd = simulate_blend(c, dbmf_r.reindex(idx), 0.20, BAND_THRESHOLD, COST_BPS, c_to)
+            rc, toc, hc = simulate_blend(c, cta_r.reindex(idx), 0.20, BAND_THRESHOLD, COST_BPS, c_to)
+            rk, tok, hk = simulate_blend(c, kmlm_r.reindex(idx), 0.20, BAND_THRESHOLD, COST_BPS, c_to)
             items.extend([
                 ("Core 80% + DBMF 20% 단독", calc_metrics(rd, tod), hd, ""),
                 ("Core 80% + CTA(Simplify) 20% 단독", calc_metrics(rc, toc), hc, ""),
@@ -238,8 +238,8 @@ def main() -> None:
             "h_b2": h2, "h_b3": h3,
             "cp_b2": calc_corr_profile(c, b2, sp),
             "cp_b3": calc_corr_profile(c, b3, sp),
-            "cp_dbmf": calc_corr_profile(c, dbmf_r.loc[idx], sp),
-            "cp_cta": calc_corr_profile(c, cta_r.loc[idx], sp),
+            "cp_dbmf": calc_corr_profile(c, dbmf_r.reindex(idx), sp),
+            "cp_cta": calc_corr_profile(c, cta_r.reindex(idx), sp),
         }
         return items, extra
 
