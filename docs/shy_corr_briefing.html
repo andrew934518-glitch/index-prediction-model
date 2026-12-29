@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SHY 거시 상관관계 자동 해석 브리핑</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: #191919; color: #e6e6e6;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif;
+    padding: 4px; overflow-x: hidden;
+    scrollbar-width: thin; scrollbar-color: #2e2e2e #191919;
+  }
+  .wrap { background: #202020; border: 1px solid #2e2e2e; border-radius: 10px; padding: 11px 13px; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .head h2 { font-size: 13px; font-weight: 700; color: #f3f3f3; }
+  .meta { font-size: 9.8px; color: #8b949e; }
+  .verdict {
+    border-radius: 8px; padding: 9px 11px; margin-bottom: 9px;
+    border-left: 3.5px solid #58a6ff; background: #152130;
+  }
+  .verdict.blue { border-left-color: #58a6ff; background: #152130; }
+  .verdict.ok { border-left-color: #3fb950; background: #16241b; }
+  .verdict.warn { border-left-color: #e3b341; background: #262013; }
+  .verdict-top { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; flex-wrap: wrap; }
+  .v-label { font-size: 9.5px; font-weight: 800; letter-spacing: 0.3px; color: #58a6ff; text-transform: uppercase; }
+  .verdict.ok .v-label { color: #3fb950; }
+  .v-tag { font-size: 10.5px; font-weight: 700; color: #f0f6fc; }
+  .v-text { font-size: 10.6px; line-height: 1.55; color: #d8dee4; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 9px; }
+  .box { background: #191919; border: 1px solid #2c2c2c; border-radius: 8px; padding: 8px 10px; }
+  .box-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 5px; }
+  .box-title { font-size: 10.8px; font-weight: 700; color: #f0f6fc; }
+  .box-body { font-size: 10px; line-height: 1.58; color: #c9d1d9; }
+  .badge { font-size: 9px; font-weight: 700; padding: 1.5px 6px; border-radius: 4px; white-space: nowrap; }
+  .badge.gold { background: #2b2310; color: #f2cc60; border: 1px solid #5c4918; }
+  .badge.blue { background: #132030; color: #58a6ff; border: 1px solid #1f4266; }
+  .badge.ok { background: #16261d; color: #3fb950; border: 1px solid #244a34; }
+  .badge.warn { background: #292112; color: #e3b341; border: 1px solid #55421b; }
+  .badge.danger { background: #2b1818; color: #ff7b72; border: 1px solid #5a2626; }
+  code {
+    background: #262626; color: #f0f6fc; padding: 0.5px 4px; border-radius: 3px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9.5px;
+  }
+  .action-box { background: #171c19; border: 1px solid #243b2c; border-radius: 8px; padding: 8px 11px; }
+  .action-title { font-size: 10.6px; font-weight: 700; color: #3fb950; margin-bottom: 4px; }
+  .action-list { padding-left: 15px; font-size: 10px; line-height: 1.58; color: #d0d7de; }
+  .action-list li { margin-bottom: 3px; }
+  .action-list li:last-child { margin-bottom: 0; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h2>SHY (미국 단기국채 · 한투 ISA 0046A0) 지표 자동 판독 브리핑</h2>
+    <div class="meta">기준일: 2026-12-28 | 데이터: 시장 금리·ETF 프록시 + yfinance | Updated: 2026-12-29 12:11 KST</div>
+  </div>
+
+  <div class="verdict blue">
+    <div class="verdict-top">
+      <span class="v-label">핵심 결론</span>
+      <span class="v-tag">고금리 캐리 확보 · 달러 방어막 핵심 레짐</span>
+    </div>
+    <div class="v-text">미국 단기금리가 높은 구간(3M <b>4.31%</b> · 2Y <b>4.56%</b>)으로, SHY(USD)는 연 변동성 <b>1.5%</b>의 초저변동성으로 이자 캐리를 안정 확보 중입니다. 다만 한투 ISA 원화 투자자 입장에서는 연 변동성이 <b>10.7%</b>로 확대되며 (다중회귀 R²=<b>99.3%</b>, 원/달러 β=<b>+1.30%p</b>), 단기 수익률은 사실상 <b>‘미국 국채 이자를 주는 달러 자산’</b>으로 작동합니다.</div>
+  </div>
+
+  <div class="grid">
+    <div class="box">
+      <div class="box-head">
+        <span class="box-title">1. 금리 · 캐리 구조 (SHY vs 0046A0 vs TLT)</span>
+        <span class='badge blue'>고캐리 우세</span>
+      </div>
+      <div class="box-body">• <b>금리 민감도(SHY USD):</b> 2Y 금리 1년 상관 <code>-0.92</code>, 다중회귀 β=<code>-0.20%p (t=-23.6)</code>로 듀레이션(~1.8년)이 짧아 금리 상승 충격이 매우 제한적.<br>• <b>2022~현재 누적 총수익(USD):</b> SHY <b><code>+11.2%</code></b> vs 초단기 BIL(0046A0) <b><code>+20.9%</code></b> vs 장기채 TLT <b><code>-32.4%</code></b>.<br>• <b>해석:</b> 고금리 구간에서 장기채(TLT)가 크게 흔들릴 때 SHY와 0046A0은 이자 캐리로 플러스를 지켰습니다(2022~ 격차 <code>-9.7%p</code>).</div>
+    </div>
+
+    <div class="box">
+      <div class="box-head">
+        <span class="box-title">2. 변동성 분해 (미국채 vs 원/달러 환율)</span>
+        <span class='badge gold'>환율 지배력 절대적</span>
+      </div>
+      <div class="box-body">• <b>최근 1년 연 변동성:</b> SHY(USD) <b><code>1.47%</code></b> vs 원/달러 환율 <b><code>10.85%</code></b> → 한투 ISA 원화 SHY <b><code>10.71%</code></b>.<br>• <b>다중회귀 R² 비교:</b> SHY(USD) <code>84.5%</code> (구 레짐 75.5%) vs SHY(KRW) <b><code>99.3%</code></b> (USD/KRW t=<code>+164.2</code>).<br>• <b>해석:</b> ISA 계좌에서 0046A0이 흔들린다면 채권 문제가 아니라 대부분 <b>원/달러 환율 변동</b>(분산 기여 추정 약 99%) 때문입니다.</div>
+    </div>
+
+    <div class="box">
+      <div class="box-head">
+        <span class="box-title">3. 위기장 방어력 (주식 급락장 실전 성적)</span>
+        <span class='badge warn'>단기 환율 방패 중립</span>
+      </div>
+      <div class="box-body">• <b>주식 급락 주간(SPY ≤ -1.5%, 144주) 평균:</b> SHY(USD) <code>+0.07%</code> · SHY(KRW) <b><code>+0.78%</code></b> · 0046A0(KRW) <b><code>+0.74%</code></b> (TLT USD +0.77%).<br>• <b>최근 60일 주식(SPY) 상관:</b> SHY(USD) <code>-0.50</code> (1Y -0.17) vs ISA 원화 SHY <b><code>+0.08</code></b> (1Y -0.23).<br>• <b>해석:</b> 장기 폭락장에서 환노출 달러 단기채는 주식 하락을 원/달러 상승으로 상쇄하며 계좌 MDD를 절단하는 최후 방어축입니다.</div>
+    </div>
+
+    <div class="box">
+      <div class="box-head">
+        <span class="box-title">4. 한투 ISA 매핑 (0046A0 듀레이션·환율)</span>
+        <span class='badge warn'>KRW-DXY 탈동조화</span>
+      </div>
+      <div class="box-body">• <b>듀레이션 갭(SHY 1.8Y vs 0046A0 0.2Y):</b> 금리 재인상·고금리 장기화 국면에서는 듀레이션이 짧은 <b><code>0046A0</code>이 가격 방어에 유리</b>, 향후 연준 급속 금리 인하 전환 시에는 <code>SHY</code>가 소폭(+1~3%) 앞섭니다.<br>• <b>최근 60일 환율 연동:</b> <code>KRW-DXY=-0.02</code>, <code>KRW-SPY=+0.17</code> — 국내 수급 주도로 글로벌 달러와 일시 탈동조화 중.<br>• <b>장기채 연결:</b> 1Y SHY-TLT 상관 <code>+0.71</code> (정상 커브 구간).</div>
+    </div>
+  </div>
+
+  <div class="action-box">
+    <div class="action-title">실전 포트폴리오 운용 가이드 (Quant Portfolio v1.0 · 현금/달러 방어축 기준)</div>
+    <ul class="action-list"><li><b>[핵심 대피소 유지]</b> 현재 SHY는 <code>Quant Portfolio v1.0</code>의 최대 비중 방어축(목표 32%+)입니다. 연 변동성 <code>1.5%</code>의 안정 캐리(3M 4.31%)를 챙기며 모델이 위험자산 진입 신호를 낼 때까지 대기 자금 역할을 그대로 유지하세요.</li><li><b>[한투 ISA 0046A0 매핑]</b> 고금리 지속·긴축 압력 구간에서는 <code>TIGER 미국초단기(3개월이하)국채(0046A0)</code> 단일 운용이 보수(0.09%)와 변동성 측면에서 가장 효율적입니다. 향후 연준의 본격 금리 인하 사이클이 확인될 때만 필요 시 <code>0085P0(미국10년)</code> 일부 혼합으로 듀레이션 보정을 검토하세요.</li><li><b>[환율 노이즈 분리]</b> ISA 원화 변동성(<code>10.7%</code>)의 대부분은 원/달러 환율 영향이며, 최근 <code>KRW-DXY=-0.02</code> 탈동조화 구간에서는 원화 강세로 평가금이 일시 눌릴 수 있습니다. 환율 때문에 대피 자금을 원화 CD/KOFR이나 위험자산으로 임의 이동하지 마세요.</li></ul>
+  </div>
+</div>
+</body>
+</html>
