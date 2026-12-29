@@ -26,6 +26,7 @@ OLD_REGIME_END = "2021-12-31"
 NEW_REGIME_START = "2022-01-01"
 
 OUT_HTML = Path("docs/gold_corr_study.html")
+OUT_BRIEFING_HTML = Path("docs/gold_corr_briefing.html")
 OUT_CSV = Path("gold_corr_metrics.csv")
 
 FRED_API_KEY = os.getenv("FRED_API_KEY", "").strip()
@@ -49,28 +50,27 @@ YF_TICKERS = {
     "WTI": "CL=F",
     "GDX": "GDX",
     # FRED 차단/지연 시 자동 폴백용 시장 프록시
-    "TNX": "^TNX",     # 미국 10Y 명목금리 (%)
-    "IRX": "^IRX",     # 미국 3M 단기금리 (%)
-    "TIP": "TIP",      # 미국 TIPS 물가연동채 ETF
-    "IEF": "IEF",      # 미국 7-10Y 명목국채 ETF
-    "HYG": "HYG",      # 미국 하이일드 회사채 ETF
+    "TNX": "^TNX",
+    "IRX": "^IRX",
+    "TIP": "TIP",
+    "IEF": "IEF",
+    "HYG": "HYG",
 }
 
 YIELD_LIKE_KEYS = {"TNX", "IRX", "VIX", "VIX3M"}
 
 FRED_SERIES = {
-    "TIPS10": "DFII10",       # 미국 10년물 실질금리 (%)
-    "US10Y": "DGS10",         # 미국 10년물 명목금리 (%)
-    "BEI10": "T10YIE",        # 미국 10년 기대인플레이션 (%)
-    "SPREAD_10Y2Y": "T10Y2Y", # 미 국채 10Y-2Y 스프레드 (%p)
-    "HY_OAS": "BAMLH0A0HYM2", # 미국 하이일드 스프레드 (%)
-    "NFCI": "NFCI",           # 시카고 연은 금융여건지수
-    "WALCL": "WALCL",         # 연준 총자산 (Millions USD)
-    "TGA": "WTREGEN",         # 재무부 일반계정 TGA (Millions USD)
-    "RRP": "RRPONTSYD",       # 역레포 잔액 (Billions USD)
+    "TIPS10": "DFII10",
+    "US10Y": "DGS10",
+    "BEI10": "T10YIE",
+    "SPREAD_10Y2Y": "T10Y2Y",
+    "HY_OAS": "BAMLH0A0HYM2",
+    "NFCI": "NFCI",
+    "WALCL": "WALCL",
+    "TGA": "WTREGEN",
+    "RRP": "RRPONTSYD",
 }
 
-# (컬럼키, 기본 한글명, 그룹, 변환방식: 'logret' | 'diff', 이론방향)
 FACTOR_SPECS = [
     ("TIPS10", "미국 10Y 실질금리 (TIPS)", "금리·물가", "diff", "음(-)"),
     ("US10Y", "미국 10Y 명목금리", "금리·물가", "diff", "음(-)"),
@@ -118,7 +118,6 @@ def clean_series(s: pd.Series, allow_zero: bool = False) -> pd.Series | None:
 
 
 def fetch_yf_batch(tickers_map: dict[str, str], start: str = START_DATE) -> dict[str, pd.Series]:
-    """yfinance 일괄 배치 다운로드 + 누락분 개별 보강."""
     sym_list = list(tickers_map.values())
     out: dict[str, pd.Series] = {}
 
@@ -150,7 +149,6 @@ def fetch_yf_batch(tickers_map: dict[str, str], start: str = START_DATE) -> dict
     except Exception as e:
         print(f"[WARN] yfinance 배치 다운로드 오류: {e}")
 
-    # 배치에서 빠진 티커만 개별 폴백
     missing = [(k, sym) for k, sym in tickers_map.items() if k not in out]
     for key, sym in missing:
         try:
@@ -166,7 +164,6 @@ def fetch_yf_batch(tickers_map: dict[str, str], start: str = START_DATE) -> dict
 
 
 def fetch_fred_single(series_id: str, start: str = START_DATE) -> pd.Series | None:
-    """1순위: 공식 FRED JSON API (키 있을 때) / 2순위: 공개 CSV (짧은 타임아웃 1회)."""
     if FRED_API_KEY:
         try:
             url = "https://api.stlouisfed.org/fred/series/observations"
@@ -196,7 +193,6 @@ def fetch_fred_single(series_id: str, start: str = START_DATE) -> pd.Series | No
         except Exception as e:
             print(f"[WARN] FRED API {series_id} 실패: {e}")
 
-    # 공개 CSV 빠른 시도 (차단 시 최대 5초 내 즉시 종료)
     try:
         url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}"
         res = requests.get(url, headers=HTTP_HEADERS, timeout=(3, 5))
@@ -250,34 +246,26 @@ def collect_raw_data() -> tuple[pd.DataFrame, set[str], int]:
 
     proxy_used: set[str] = set()
 
-    # 1) US10Y 폴백: ^TNX (실제 미국 10년물 국채금리 %)
     if "US10Y" not in series_map and "TNX" in series_map:
         series_map["US10Y"] = series_map["TNX"]
         proxy_used.add("US10Y")
 
-    # 2) 장단기 금리차 폴백: ^TNX - ^IRX (10Y - 3M, %p)
     if "SPREAD_10Y2Y" not in series_map and "TNX" in series_map and "IRX" in series_map:
         idx_sp = series_map["TNX"].index.intersection(series_map["IRX"].index)
         series_map["SPREAD_10Y2Y"] = (series_map["TNX"].loc[idx_sp] - series_map["IRX"].loc[idx_sp]).dropna()
         proxy_used.add("SPREAD_10Y2Y")
 
-    # 3) TIPS10 폴백: TIP ETF 듀레이션(~6.7년) 기반 실질금리 변화량(%p) 역산 수준
-    #    Δ(-ln(TIP) / 6.7 * 100) ≈ Δ(10Y TIPS 실질금리, %p)
     if "TIPS10" not in series_map and "TIP" in series_map:
         s_tip = series_map["TIP"].where(series_map["TIP"] > 0).dropna()
         series_map["TIPS10"] = (-np.log(s_tip) / 6.7) * 100.0
         proxy_used.add("TIPS10")
 
-    # 4) BEI10 폴백: TIP / IEF 비율 기반 기대물가 변화량(%p) 역산 수준
-    #    Δ(+ln(TIP/IEF) / 6.7 * 100) ≈ Δ(10Y BEI, %p)
     if "BEI10" not in series_map and "TIP" in series_map and "IEF" in series_map:
         idx_b = series_map["TIP"].index.intersection(series_map["IEF"].index)
         ratio = (series_map["TIP"].loc[idx_b] / series_map["IEF"].loc[idx_b]).where(lambda x: x > 0).dropna()
         series_map["BEI10"] = (np.log(ratio) / 6.7) * 100.0
         proxy_used.add("BEI10")
 
-    # 5) HY_OAS 폴백: HYG / IEF 비율(스프레드 듀레이션 ~3.8년) 기반 신용스프레드 변화량(%p) 역산 수준
-    #    Δ(-ln(HYG/IEF) / 3.8 * 100) ≈ Δ(HY OAS, %p)
     if "HY_OAS" not in series_map and "HYG" in series_map and "IEF" in series_map:
         idx_h = series_map["HYG"].index.intersection(series_map["IEF"].index)
         ratio_h = (series_map["HYG"].loc[idx_h] / series_map["IEF"].loc[idx_h]).where(lambda x: x > 0).dropna()
@@ -287,12 +275,10 @@ def collect_raw_data() -> tuple[pd.DataFrame, set[str], int]:
     if proxy_used:
         print(f"    -> FRED 누락분 시장 프록시 자동 복구: {sorted(proxy_used)}")
 
-    # 원화 환산 금 (한투 ISA SOL 국제금 프록시 = GLD * USD/KRW)
     if "USDKRW" in series_map:
         aligned_krw = series_map["USDKRW"].reindex(series_map["GLD"].index).ffill(limit=5)
         series_map["GLD_KRW"] = series_map["GLD"] * aligned_krw
 
-    # 연준 순유동성 ($T) = WALCL(M)/1e6 - TGA(M)/1e6 - RRP(B)/1e3
     if "WALCL" in series_map and "TGA" in series_map:
         liq_idx = series_map["WALCL"].index
         walcl_t = series_map["WALCL"] / 1_000_000.0
@@ -306,7 +292,6 @@ def collect_raw_data() -> tuple[pd.DataFrame, set[str], int]:
         if len(net_liq) > 50:
             series_map["NET_LIQ"] = net_liq
 
-    # GLD 거래일 기준 병합 (주간 FRED 지표는 최대 10영업일 forward-fill)
     base_idx = series_map["GLD"].index
     daily_df = pd.DataFrame(index=base_idx)
     skip_raw = {"TNX", "IRX", "TIP", "IEF", "HYG", "WALCL", "TGA", "RRP"}
@@ -322,7 +307,6 @@ def collect_raw_data() -> tuple[pd.DataFrame, set[str], int]:
 
 
 def build_change_frames(daily_df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """일간 변화량, 주간(W-FRI) 수준, 주간 변화량 데이터프레임 생성."""
     weekly_lvl = daily_df.resample("W-FRI").last().dropna(subset=["GLD"])
 
     logret_cols = {
@@ -366,6 +350,12 @@ def fmt_corr_cell(r: float | None, p: float | None) -> str:
     return f"<td class='{cls}'>{r:+.2f}{stars}</td>"
 
 
+def fmt_val(v: float | None, spec: str = "+.2f", suffix: str = "") -> str:
+    if v is None or pd.isna(v) or not np.isfinite(v):
+        return "-"
+    return f"{format(float(v), spec)}{suffix}"
+
+
 def run_standardized_ols(
     df_chg: pd.DataFrame,
     target_col: str,
@@ -387,7 +377,7 @@ def run_standardized_ols(
     if n < max(30, k + 10):
         return None
 
-    y = sub[target_col].values * 100.0  # 주간 수익률 (%)
+    y = sub[target_col].values * 100.0
     X_raw = sub[used_cols].values
     means = X_raw.mean(axis=0)
     stds = X_raw.std(axis=0, ddof=1)
@@ -433,7 +423,6 @@ def run_standardized_ols(
 
 
 def build_macro_fair_value_gap(weekly_chg: pd.DataFrame) -> dict:
-    """2010~2021 전통 거시모형으로 2022~현재 GLD 예측 궤적과 실제 GLD 괴리(구조적 프리미엄) 산출."""
     core_cols = [c for c in ["TIPS10", "DXY", "BEI10", "HY_OAS"] if c in weekly_chg.columns]
     sub = weekly_chg[["GLD"] + core_cols].replace([np.inf, -np.inf], np.nan).dropna()
     train = sub[(sub.index >= pd.Timestamp(OLD_REGIME_START)) & (sub.index <= pd.Timestamp(OLD_REGIME_END))]
@@ -472,6 +461,370 @@ def get_display_name(col: str, default_name: str, proxy_used: set[str]) -> str:
     if col in proxy_used and col in PROXY_LABEL_MAP:
         return PROXY_LABEL_MAP[col]
     return default_name
+
+
+def build_briefing_html(ctx: dict) -> str:
+    """통계 지표를 자동 판독해 노션 단독 임베드용 한국어 브리핑 카드 HTML 생성."""
+    sc = ctx["score_map"]
+    ols_old = ctx["ols_old"]
+    ols_new = ctx["ols_new"]
+    ols_2y = ctx["ols_2y"]
+    gap = ctx["gap_payload"]
+    lag_info = ctx["lag_info"]
+    stress = ctx["stress_summary"]
+    krw_dxy_60 = ctx["krw_dxy_60"]
+    krw_dxy_1y = ctx["krw_dxy_1y"]
+
+    def get_coef(ols_d: dict | None, key: str) -> tuple[float | None, float | None, float | None]:
+        if not ols_d or key not in ols_d["coefs"]:
+            return None, None, None
+        c = ols_d["coefs"][key]
+        return c["beta"], c["t"], c["p"]
+
+    tips_b_old, tips_t_old, _ = get_coef(ols_old, "TIPS10")
+    tips_b_new, tips_t_new, tips_p_new = get_coef(ols_new, "TIPS10")
+    tips_b_2y, tips_t_2y, tips_p_2y = get_coef(ols_2y, "TIPS10")
+
+    dxy_b_old, dxy_t_old, _ = get_coef(ols_old, "DXY")
+    dxy_b_new, dxy_t_new, dxy_p_new = get_coef(ols_new, "DXY")
+    dxy_b_2y, dxy_t_2y, dxy_p_2y = get_coef(ols_2y, "DXY")
+
+    r2_old = ols_old["r2"] * 100.0 if ols_old else None
+    r2_new = ols_new["r2"] * 100.0 if ols_new else None
+    r2_2y = ols_2y["r2"] * 100.0 if ols_2y else None
+    gap_pct = gap.get("gap_pct", 0.0)
+
+    tips_sig_new = (tips_p_new is not None and tips_p_new < 0.05)
+    dxy_sig_new = (dxy_p_new is not None and dxy_p_new < 0.05)
+
+    spy_60 = sc.get("SPY", {}).get("r60")
+    spy_1y = sc.get("SPY", {}).get("r1y")
+    vix_60 = sc.get("VIX", {}).get("r60")
+    hy_60 = sc.get("HY_OAS", {}).get("r60")
+    cop_60 = sc.get("COPPER", {}).get("r60")
+    tips_60 = sc.get("TIPS10", {}).get("r60")
+    dxy_60 = sc.get("DXY", {}).get("r60")
+    tlt_60 = sc.get("TLT", {}).get("r60")
+    krw_60 = sc.get("USDKRW", {}).get("r60")
+    krw_old = sc.get("USDKRW", {}).get("rold")
+
+    # 1. 한 줄 핵심 결론 (Executive Verdict)
+    if (not tips_sig_new) and dxy_sig_new and gap_pct >= 25.0:
+        verdict_cls = "gold"
+        verdict_tag = "달러 단독 지배 · 구조적 수급 프리미엄 레짐"
+        verdict_text = (
+            f"실질금리(TIPS)는 달러 통제 시 영향력을 거의 잃었고(신 레짐 t={fmt_val(tips_t_new, '+.1f')}), "
+            f"전통 거시 변수 중에서는 <b>달러(DXY, β={fmt_val(dxy_b_new, '+.2f')}%p, t={fmt_val(dxy_t_new, '+.1f')})</b>만 살아남았습니다. "
+            f"전통 모형 설명력(R²)은 <b>{fmt_val(r2_old, '.1f')}% → {fmt_val(r2_new, '.1f')}%</b>로 낮아졌으며, "
+            f"실제 GLD는 전통 적정가 대비 <b>{fmt_val(gap_pct, '+.1f')}%</b> 위에서 구조적 수급 프리미엄을 반영 중입니다."
+        )
+    elif tips_sig_new and dxy_sig_new and (r2_new is not None and r2_new >= 30.0):
+        verdict_cls = "blue"
+        verdict_tag = "전통 실질금리 · 달러 공식 복귀 레짐"
+        verdict_text = (
+            f"실질금리(t={fmt_val(tips_t_new, '+.1f')})와 달러(t={fmt_val(dxy_t_new, '+.1f')})가 모두 통계적으로 유의하며 "
+            f"모형 설명력(R²)이 <b>{fmt_val(r2_new, '.1f')}%</b>로 탄탄합니다. "
+            f"거시 금리·달러 방향을 금 추세의 핵심 가이드로 신뢰할 수 있는 정석 국면입니다."
+        )
+    elif (not tips_sig_new) and (not dxy_sig_new):
+        verdict_cls = "warn"
+        verdict_tag = "거시 변수 완전 탈동조화 · 비금융 수급 주도"
+        verdict_text = (
+            f"실질금리(t={fmt_val(tips_t_new, '+.1f')})와 달러(t={fmt_val(dxy_t_new, '+.1f')}) 모두 설명력이 약화되었고 "
+            f"R²는 <b>{fmt_val(r2_new, '.1f')}%</b>에 불과합니다. "
+            f"전통 모형 대비 <b>{fmt_val(gap_pct, '+.1f')}%</b> 괴리가 벌어져 있어 중앙은행·지정학·포지션 수급과 가격 모멘텀이 시장을 주도합니다."
+        )
+    else:
+        verdict_cls = "warn"
+        verdict_tag = "전통 거시 변수 ↔ 구조적 수급 줄다리기"
+        verdict_text = (
+            f"전통 모형 설명력(R²)은 <b>{fmt_val(r2_old, '.1f')}% → {fmt_val(r2_new, '.1f')}%</b>로 변화했고, "
+            f"실제 GLD는 전통 예측치 대비 <b>{fmt_val(gap_pct, '+.1f')}%</b> 괴리를 보이고 있습니다. "
+            f"실질금리(t={fmt_val(tips_t_new, '+.1f')})와 달러(t={fmt_val(dxy_t_new, '+.1f')}) 중 강한 축을 우선 모니터링하세요."
+        )
+
+    # 2. 카드 1: 거시 지배력 (금리 vs 달러)
+    if (not tips_sig_new) and dxy_sig_new:
+        c1_badge = "<span class='badge gold'>달러 단독 유효</span>"
+        c1_body = (
+            f"• <b>실질금리 통계적 탈락:</b> 구 레짐 <code>{fmt_val(tips_b_old)}%p (t={fmt_val(tips_t_old, '+.1f')})</code>에서 "
+            f"신 레짐 <code>{fmt_val(tips_b_new)}%p (t={fmt_val(tips_t_new, '+.1f')})</code> · 최근 2년 <code>t={fmt_val(tips_t_2y, '+.1f')}</code>로 유의성 소실.<br>"
+            f"• <b>달러(DXY) 민감도 확대:</b> 구 레짐 <code>{fmt_val(dxy_b_old)}%p</code> → 신 레짐 <code>{fmt_val(dxy_b_new)}%p</code> → "
+            f"최근 2년 <b><code>{fmt_val(dxy_b_2y)}%p (t={fmt_val(dxy_t_2y, '+.1f')})</code></b>로 핵심 거시 변수 지위 독점.<br>"
+            f"• <b>해석:</b> 지금 금의 거시 방향을 볼 때 최우선 지표는 금리가 아니라 <b>달러 인덱스(DXY)</b>입니다."
+        )
+    elif tips_sig_new and dxy_sig_new:
+        c1_badge = "<span class='badge blue'>금리·달러 쌍두마차</span>"
+        c1_body = (
+            f"• <b>실질금리 유효:</b> 신 레짐 <code>{fmt_val(tips_b_new)}%p (t={fmt_val(tips_t_new, '+.1f')})</code>로 기회비용 메커니즘 정상 작동.<br>"
+            f"• <b>달러(DXY) 유효:</b> 신 레짐 <code>{fmt_val(dxy_b_new)}%p (t={fmt_val(dxy_t_new, '+.1f')})</code>로 역상관 유지.<br>"
+            f"• <b>해석:</b> 10Y TIPS 하락과 달러 약세가 겹칠 때 가장 신뢰도 높은 추세 상승이 나옵니다."
+        )
+    else:
+        c1_badge = "<span class='badge warn'>거시 지배력 약화</span>"
+        c1_body = (
+            f"• <b>실질금리:</b> 신 레짐 <code>{fmt_val(tips_b_new)}%p (t={fmt_val(tips_t_new, '+.1f')})</code> / "
+            f"<b>달러(DXY):</b> <code>{fmt_val(dxy_b_new)}%p (t={fmt_val(dxy_t_new, '+.1f')})</code>.<br>"
+            f"• <b>설명력(R²):</b> 구 레짐 <code>{fmt_val(r2_old, '.1f')}%</code> → 최근 2년 <code>{fmt_val(r2_2y, '.1f')}%</code>.<br>"
+            f"• <b>해석:</b> 거시 금리·달러만으로 가격을 설명하기 어려워 가격 추세(TAA) 비중이 중요합니다."
+        )
+
+    # 3. 카드 2: 구조적 괴리 & 시차(Lead-Lag)
+    core_lags = [lag_info.get(k, {}).get("best_lag") for k in ("TIPS10", "DXY", "SPY") if k in lag_info]
+    all_coincident = bool(core_lags) and all(lg == 0 for lg in core_lags)
+    lag_summary_txt = (
+        "TIPS·DXY·SPY 모두 <b>당주 동행(0주)</b>만 유의미하고 1~4주 선행 상관은 미미 → <b>후행 추격 매매의 통계적 우위 없음</b>."
+        if all_coincident
+        else "일부 변수에 미세 시차가 있으나 주력 반응은 당주에 집중 → 단기 예측보다 정해진 리밸런싱 규칙 유지 권장."
+    )
+    if gap_pct >= 30.0:
+        c2_badge = f"<span class='badge gold'>프리미엄 {fmt_val(gap_pct, '+.1f')}%</span>"
+        gap_comment = "중앙은행 매입·화폐 신뢰 프리미엄이 가격 바닥을 끌어올린 상태이나, 수급이 식거나 달러 급등 시 <b>되돌림 변동성 여지</b>도 함께 큼."
+    elif gap_pct <= -15.0:
+        c2_badge = f"<span class='badge ok'>저평가 괴리 {fmt_val(gap_pct, '+.1f')}%</span>"
+        gap_comment = "전통 거시 여건 대비 실제 금값이 눌려 있는 구간으로, 거시 역풍이 잦아들면 반등 탄력이 커질 수 있음."
+    else:
+        c2_badge = f"<span class='badge blue'>적정권 {fmt_val(gap_pct, '+.1f')}%</span>"
+        gap_comment = "실제 금값이 전통 거시 모형 궤적과 큰 이탈 없이 동행하고 있음."
+
+    c2_body = (
+        f"• <b>설명력 변화(R²):</b> 구 레짐 <code>{fmt_val(r2_old, '.1f')}%</code> → 신 레짐 <b><code>{fmt_val(r2_new, '.1f')}%</code></b> "
+        f"(나머지 {fmt_val(100.0 - r2_new if r2_new is not None else None, '.1f')}%는 비금융 수급·심리 영역).<br>"
+        f"• <b>구조적 괴리:</b> 전통 모형 대비 <b><code>{fmt_val(gap_pct, '+.1f')}%</code></b> — {gap_comment}<br>"
+        f"• <b>시차(Lead-Lag):</b> {lag_summary_txt}"
+    )
+
+    # 4. 카드 3: 단기 성격 (안전자산 vs 위험자산)
+    is_risk_on = (
+        (spy_60 is not None and spy_60 >= 0.30)
+        and ((vix_60 is not None and vix_60 <= -0.20) or (hy_60 is not None and hy_60 <= -0.20))
+    )
+    is_defensive = (
+        (spy_60 is not None and spy_60 <= -0.15)
+        or (vix_60 is not None and vix_60 >= 0.20)
+    )
+    if is_risk_on:
+        c3_badge = "<span class='badge danger'>위험자산 동조화 경고</span>"
+        c3_body = (
+            f"• <b>최근 60일 Risk-On 패턴:</b> 주식(SPY <code>{fmt_val(spy_60)}</code>) · 구리(<code>{fmt_val(cop_60)}</code>)와 동반 등락하고, "
+            f"VIX(<code>{fmt_val(vix_60)}</code>) · HY 스프레드(<code>{fmt_val(hy_60)}</code>) 상승 시 같이 하락.<br>"
+            f"• <b>금리·채권 단절:</b> 최근 60일 TIPS(<code>{fmt_val(tips_60)}</code>) · 장기채 TLT(<code>{fmt_val(tlt_60)}</code>) 연결 약화.<br>"
+            f"• <b>해석:</b> 현재 금은 <b>‘폭락장 즉각 방패’가 아닌 위험선호·유동성 자산</b>처럼 움직이고 있어 단기 분산 과신은 금물입니다."
+        )
+    elif is_defensive:
+        c3_badge = "<span class='badge ok'>안전자산 방어 작동</span>"
+        c3_body = (
+            f"• <b>최근 60일 방어 패턴:</b> 주식(SPY <code>{fmt_val(spy_60)}</code>)과 반대로 움직이거나 VIX(<code>{fmt_val(vix_60)}</code>) 급등 시 강세.<br>"
+            f"• <b>거시 연동:</b> TIPS(<code>{fmt_val(tips_60)}</code>) · DXY(<code>{fmt_val(dxy_60)}</code>) · TLT(<code>{fmt_val(tlt_60)}</code>).<br>"
+            f"• <b>해석:</b> 포트폴리오 내 핵심 방패 역할이 교과서적으로 작동 중인 구간입니다."
+        )
+    else:
+        c3_badge = "<span class='badge blue'>독립 분산 양호</span>"
+        c3_body = (
+            f"• <b>최근 60일 중립 분산:</b> SPY(<code>{fmt_val(spy_60)}</code>) · VIX(<code>{fmt_val(vix_60)}</code>) · "
+            f"HY(<code>{fmt_val(hy_60)}</code>)와 뚜렷한 동조화 없이 독립적으로 움직이는 중.<br>"
+            f"• <b>거시 연동:</b> DXY(<code>{fmt_val(dxy_60)}</code>) · TIPS(<code>{fmt_val(tips_60)}</code>) · TLT(<code>{fmt_val(tlt_60)}</code>).<br>"
+            f"• <b>해석:</b> 주식·채권과 낮은 상관관계를 유지하며 정상적인 분산 효과를 제공하고 있습니다."
+        )
+
+    # 5. 카드 4: 한투 ISA (SOL 국제금 · 원화 환산) 체크
+    krw_hedge_weak = (krw_dxy_60 is not None and krw_dxy_60 < 0.25) or (krw_60 is not None and krw_60 > 0.05)
+    crash_cnt = stress.get("spy_crash_cnt", 0)
+    crash_usd = stress.get("spy_crash_usd")
+    crash_krw = stress.get("spy_crash_krw")
+
+    if krw_hedge_weak:
+        c4_badge = "<span class='badge warn'>단기 환율 완충 약화</span>"
+        krw_diag_line = (
+            f"최근 60일 <code>GLD-USD/KRW={fmt_val(krw_60)}</code> (과거 {fmt_val(krw_old)}), "
+            f"<code>KRW-DXY={fmt_val(krw_dxy_60)}</code>로 <b>단기 자연 환헤지 완충이 약화된 구간</b>입니다."
+        )
+    else:
+        c4_badge = "<span class='badge ok'>자연 환헤지 작동</span>"
+        krw_diag_line = (
+            f"최근 60일 <code>GLD-USD/KRW={fmt_val(krw_60)}</code>, <code>KRW-DXY={fmt_val(krw_dxy_60)}</code>로 "
+            f"국제 금 약세 시 환율 상승이 손실을 상쇄하는 <b>자연 완충이 정상 작동 중</b>입니다."
+        )
+
+    crash_line = (
+        f"장기 주식 급락 주간(<code>SPY ≤ -1.5%</code>, {crash_cnt}주) 평균 수익률은 "
+        f"국제 금(USD) <b><code>{fmt_val(crash_usd, '+.2f', '%')}</code></b> vs "
+        f"ISA 원화 환산 <b><code>{fmt_val(crash_krw, '+.2f', '%')}</code></b>로, "
+        f"{'큰 위기장에서는 환율 방어 효과가 뚜렷했습니다.' if (crash_krw is not None and crash_usd is not None and crash_krw > crash_usd) else '위기 시 원화·달러 흐름이 유사했습니다.'}"
+        if crash_cnt >= 5
+        else "장기 급락 주간 표본 확인 중."
+    )
+
+    c4_body = (
+        f"• <b>단기 환율 동조화:</b> {krw_diag_line}<br>"
+        f"• <b>위기장 실전 방어력:</b> {crash_line}<br>"
+        f"• <b>운용 팁:</b> ISA 평가손익이 답답해도 <b>국제 금(USD) 추세와 환율 노이즈를 분리</b>해 복기하세요."
+    )
+
+    # 6. 실전 포트폴리오 액션 가이드 (3개 자동 선별)
+    actions = []
+    if is_risk_on:
+        actions.append(
+            "<b>[방어 과신 금지]</b> 현재 GLD가 주식(SPY)·구리와 동조화 중이므로 실질 주식 노출도가 높아진 상태입니다. "
+            "재량으로 금 비중을 더 늘리거나 모델이 배정한 <code>SHY</code>·<code>TLT</code> 방어축을 임의로 줄이지 마세요."
+        )
+    else:
+        actions.append(
+            "<b>[분산 비중 유지]</b> 금이 주식과 독립적(또는 방어적)으로 작동 중이므로, 월말 리밸런싱에서 모델이 산출한 <code>GLD</code> 목표 비중을 그대로 신뢰하고 유지하세요."
+        )
+
+    if dxy_sig_new and (not tips_sig_new):
+        actions.append(
+            f"<b>[핵심 관찰 변수]</b> 금리보다 <b>달러(DXY)</b>가 지배적입니다(최근 2년 β={fmt_val(dxy_b_2y)}%p). "
+            f"거시 점검 시 <code>Macro</code> 대시보드의 DXY·EUR/USD 방향을 최우선으로 보되, <code>{fmt_val(gap_pct, '+.1f')}%</code> 수급 프리미엄 구간임을 감안해 직관적 역매매 대신 <code>TAA</code> 추세를 따르세요."
+        )
+    else:
+        actions.append(
+            f"<b>[거시 모니터링]</b> 실질금리(TIPS)와 달러(DXY) 방향을 함께 체크하되, 모든 핵심 변수가 <b>당주 동행(0주)</b>이므로 뉴스 보고 뒤늦게 추격 매매하지 말고 월말 정시 규칙만 집행하세요."
+        )
+
+    if krw_hedge_weak:
+        actions.append(
+            f"<b>[한투 ISA 환율 유의]</b> <code>KRW-DXY={fmt_val(krw_dxy_60)}</code> 탈동조화 구간에서는 원화 강세 시 <code>SOL 국제금(0066W0)</code> 체감 수익률이 국제 시세보다 눌려 보일 수 있습니다. 환율 흔들림 때문에 모델 비중을 깨지 마세요."
+        )
+    else:
+        actions.append(
+            f"<b>[한투 ISA 환노출 유지]</b> <code>KRW-DXY={fmt_val(krw_dxy_60)}</code>로 환율 자연 완충이 작동 중입니다. 환헤지(H) 상품으로 갈아타지 말고 기존 환노출 <code>SOL 국제금(0066W0)</code> 구조를 유지하세요."
+        )
+
+    action_items_html = "".join(f"<li>{a}</li>" for a in actions)
+
+    return (
+        BRIEFING_TEMPLATE
+        .replace("__LAST_DATE__", ctx["last_date"])
+        .replace("__NOW_STR__", ctx["now_str"])
+        .replace("__SRC_TAG__", ctx["src_tag"])
+        .replace("__VERDICT_CLS__", verdict_cls)
+        .replace("__VERDICT_TAG__", verdict_tag)
+        .replace("__VERDICT_TEXT__", verdict_text)
+        .replace("__C1_BADGE__", c1_badge)
+        .replace("__C1_BODY__", c1_body)
+        .replace("__C2_BADGE__", c2_badge)
+        .replace("__C2_BODY__", c2_body)
+        .replace("__C3_BADGE__", c3_badge)
+        .replace("__C3_BODY__", c3_body)
+        .replace("__C4_BADGE__", c4_badge)
+        .replace("__C4_BODY__", c4_body)
+        .replace("__ACTION_ITEMS__", action_items_html)
+    )
+
+
+BRIEFING_TEMPLATE = """<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GLD 거시 상관관계 자동 해석 브리핑</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: #191919; color: #e6e6e6;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif;
+    padding: 4px; overflow-x: hidden;
+    scrollbar-width: thin; scrollbar-color: #2e2e2e #191919;
+  }
+  .wrap { background: #202020; border: 1px solid #2e2e2e; border-radius: 10px; padding: 11px 13px; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .head h2 { font-size: 13px; font-weight: 700; color: #f3f3f3; }
+  .meta { font-size: 9.8px; color: #8b949e; }
+  .verdict {
+    border-radius: 8px; padding: 9px 11px; margin-bottom: 9px;
+    border-left: 3.5px solid #f2cc60; background: #252014;
+  }
+  .verdict.blue { border-left-color: #58a6ff; background: #152130; }
+  .verdict.warn { border-left-color: #e3b341; background: #262013; }
+  .verdict.gold { border-left-color: #f2cc60; background: #252014; }
+  .verdict-top { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; flex-wrap: wrap; }
+  .v-label { font-size: 9.5px; font-weight: 800; letter-spacing: 0.3px; color: #f2cc60; text-transform: uppercase; }
+  .verdict.blue .v-label { color: #58a6ff; }
+  .v-tag { font-size: 10.5px; font-weight: 700; color: #f0f6fc; }
+  .v-text { font-size: 10.6px; line-height: 1.55; color: #d8dee4; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 9px; }
+  .box { background: #191919; border: 1px solid #2c2c2c; border-radius: 8px; padding: 8px 10px; }
+  .box-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 5px; }
+  .box-title { font-size: 10.8px; font-weight: 700; color: #f0f6fc; }
+  .box-body { font-size: 10px; line-height: 1.58; color: #c9d1d9; }
+  .badge { font-size: 9px; font-weight: 700; padding: 1.5px 6px; border-radius: 4px; white-space: nowrap; }
+  .badge.gold { background: #2b2310; color: #f2cc60; border: 1px solid #5c4918; }
+  .badge.blue { background: #132030; color: #58a6ff; border: 1px solid #1f4266; }
+  .badge.ok { background: #16261d; color: #3fb950; border: 1px solid #244a34; }
+  .badge.warn { background: #292112; color: #e3b341; border: 1px solid #55421b; }
+  .badge.danger { background: #2b1818; color: #ff7b72; border: 1px solid #5a2626; }
+  code {
+    background: #262626; color: #f0f6fc; padding: 0.5px 4px; border-radius: 3px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9.5px;
+  }
+  .action-box { background: #171c19; border: 1px solid #243b2c; border-radius: 8px; padding: 8px 11px; }
+  .action-title { font-size: 10.6px; font-weight: 700; color: #3fb950; margin-bottom: 4px; }
+  .action-list { padding-left: 15px; font-size: 10px; line-height: 1.58; color: #d0d7de; }
+  .action-list li { margin-bottom: 3px; }
+  .action-list li:last-child { margin-bottom: 0; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h2>GLD 지표 자동 판독 브리핑 (Quant Auto-Analyst)</h2>
+    <div class="meta">기준일: __LAST_DATE__ | __SRC_TAG__ | Updated: __NOW_STR__</div>
+  </div>
+
+  <div class="verdict __VERDICT_CLS__">
+    <div class="verdict-top">
+      <span class="v-label">핵심 결론</span>
+      <span class="v-tag">__VERDICT_TAG__</span>
+    </div>
+    <div class="v-text">__VERDICT_TEXT__</div>
+  </div>
+
+  <div class="grid">
+    <div class="box">
+      <div class="box-head">
+        <span class="box-title">1. 거시 지배력 (실질금리 vs 달러)</span>
+        __C1_BADGE__
+      </div>
+      <div class="box-body">__C1_BODY__</div>
+    </div>
+
+    <div class="box">
+      <div class="box-head">
+        <span class="box-title">2. 구조적 프리미엄 &amp; 시차(Lead-Lag)</span>
+        __C2_BADGE__
+      </div>
+      <div class="box-body">__C2_BODY__</div>
+    </div>
+
+    <div class="box">
+      <div class="box-head">
+        <span class="box-title">3. 단기 성격 (안전자산 vs 위험자산)</span>
+        __C3_BADGE__
+      </div>
+      <div class="box-body">__C3_BODY__</div>
+    </div>
+
+    <div class="box">
+      <div class="box-head">
+        <span class="box-title">4. 한투 ISA (SOL 국제금 · 환율 체크)</span>
+        __C4_BADGE__
+      </div>
+      <div class="box-body">__C4_BODY__</div>
+    </div>
+  </div>
+
+  <div class="action-box">
+    <div class="action-title">실전 포트폴리오 운용 가이드 (Quant Portfolio v1.0 기준)</div>
+    <ul class="action-list">__ACTION_ITEMS__</ul>
+  </div>
+</div>
+</body>
+</html>
+"""
 
 
 HTML_TEMPLATE = """<!DOCTYPE html>
@@ -560,7 +913,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     </div>
   </div>
 
-  <!-- TAB 1 -->
   <div id="tab-score" class="tab-pane active">
     <div class="section-title" style="margin-top:2px;">
       <span>핵심 거시·교차자산 vs 국제 금(GLD) 변화량 상관계수 (* p&lt;0.05, ** p&lt;0.01)</span>
@@ -582,7 +934,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     </div>
   </div>
 
-  <!-- TAB 2 -->
   <div id="tab-roll" class="tab-pane">
     <div class="section-title" style="margin-top:2px;">
       <span>GLD vs 5대 핵심 변수 롤링 상관계수 추이 (상관 부호 반전 변곡점 추적)</span>
@@ -597,7 +948,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     </div>
   </div>
 
-  <!-- TAB 3 -->
   <div id="tab-ols" class="tab-pane">
     <div class="grid-2">
       <div class="panel">
@@ -637,7 +987,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     </div>
   </div>
 
-  <!-- TAB 4 -->
   <div id="tab-isa" class="tab-pane">
     <div class="grid-2">
       <div class="panel">
@@ -768,6 +1117,7 @@ def main() -> None:
     d_60 = daily_chg.iloc[-60:]
 
     score_rows_html = []
+    score_map: dict[str, dict] = {}
     csv_records = []
 
     for col, raw_label, grp, transform, theory in FACTOR_SPECS:
@@ -779,6 +1129,11 @@ def main() -> None:
         rold, pold, _ = safe_pearson(w_old["GLD"], w_old[col])
         rnew, pnew, _ = safe_pearson(w_new["GLD"], w_new[col])
         delta_r = (rnew - rold) if (rnew is not None and rold is not None) else None
+
+        score_map[col] = {
+            "r60": r60, "p60": p60, "r1y": r1y, "p1y": p1y,
+            "rold": rold, "pold": pold, "rnew": rnew, "pnew": pnew, "delta_r": delta_r,
+        }
 
         if col in ("TIPS10", "US10Y", "DXY"):
             if r1y is not None and r1y <= -0.35:
@@ -824,8 +1179,7 @@ def main() -> None:
 
     pd.DataFrame(csv_records).to_csv(OUT_CSV, index=False, encoding="utf-8-sig")
 
-    # 롤링 상관계수 데이터 (2011~현재)
-    print("[3/4] 롤링 상관 · 다중회귀 · 시차 · 위기장/ISA 분석 중...")
+    print("[3/4] 롤링 상관 · 다중회귀 · 시차 · 위기장/ISA · 자동 브리핑 분석 중...")
     roll_cols = [c for c in ["TIPS10", "DXY", "SPY", "TLT", "HY_OAS"] if c in weekly_chg.columns]
     roll_payload = {}
     for w_key, w_len in (("52w", 52), ("26w", 26)):
@@ -841,7 +1195,6 @@ def main() -> None:
             if c not in roll_payload[w_key]:
                 roll_payload[w_key][c] = []
 
-    # 다중회귀 (구 레짐 vs 신 레짐 vs 최근 2년)
     ols_factors = [
         ("TIPS10", get_display_name("TIPS10", "10Y TIPS 실질금리 (Δ)", proxy_used)),
         ("DXY", "달러 인덱스 DXY (Δln)"),
@@ -884,7 +1237,6 @@ def main() -> None:
 
     gap_payload = build_macro_fair_value_gap(weekly_chg)
 
-    # 시차(Lead-Lag) 교차상관 (신 레짐 2022~현재)
     lag_specs = [
         ("TIPS10", get_display_name("TIPS10", "10Y TIPS 실질금리", proxy_used)),
         ("DXY", "달러 인덱스 (DXY)"),
@@ -895,11 +1247,12 @@ def main() -> None:
     ]
     lags = [-4, -2, -1, 0, 1, 2]
     lag_rows_html = []
+    lag_info: dict[str, dict] = {}
     for k, lbl in lag_specs:
         if k not in w_new.columns:
             continue
         cells = []
-        best_lag, best_abs = 0, -1.0
+        best_lag, best_abs, best_r = 0, -1.0, None
         for lg in lags:
             s_shifted = w_new[k].shift(-lg)
             r_v, p_v, _ = safe_pearson(w_new["GLD"], s_shifted)
@@ -907,22 +1260,24 @@ def main() -> None:
             if r_v is not None and abs(r_v) > best_abs:
                 best_abs = abs(r_v)
                 best_lag = lg
+                best_r = r_v
+        lag_info[k] = {"best_lag": best_lag, "best_r": best_r}
         best_txt = "동행(0w)" if best_lag == 0 else (f"변수 {abs(best_lag)}주 선행" if best_lag < 0 else f"금 {best_lag}주 선행")
         lag_rows_html.append(f"<tr><td><b>{lbl}</b></td>{''.join(cells)}<td class='gold'>{best_txt}</td></tr>")
 
-    # Tab 4-A: 위기장 조건부 분석 (2010~현재)
     w_all = weekly_chg[weekly_chg.index >= pd.Timestamp(OLD_REGIME_START)].copy()
     w_lvl_all = weekly_lvl.reindex(w_all.index)
     tips_tag = "TIP 역산" if "TIPS10" in proxy_used else "TIPS"
     stress_masks = [
-        ("전체 주간 (기준)", pd.Series(True, index=w_all.index)),
-        ("주식 급락 주간 (SPY ≤ -1.5%)", w_all["SPY"] <= -0.015 if "SPY" in w_all else pd.Series(False, index=w_all.index)),
-        ("공포장 (VIX ≥ 25)", w_lvl_all["VIX"] >= 25.0 if "VIX" in w_lvl_all else pd.Series(False, index=w_all.index)),
-        (f"실질금리 급등 ({tips_tag} ≥ +10bp)", w_all["TIPS10"] >= 0.10 if "TIPS10" in w_all else pd.Series(False, index=w_all.index)),
-        (f"실질금리 급락 ({tips_tag} ≤ -10bp)", w_all["TIPS10"] <= -0.10 if "TIPS10" in w_all else pd.Series(False, index=w_all.index)),
+        ("all", "전체 주간 (기준)", pd.Series(True, index=w_all.index)),
+        ("spy_crash", "주식 급락 주간 (SPY ≤ -1.5%)", w_all["SPY"] <= -0.015 if "SPY" in w_all else pd.Series(False, index=w_all.index)),
+        ("vix_high", "공포장 (VIX ≥ 25)", w_lvl_all["VIX"] >= 25.0 if "VIX" in w_lvl_all else pd.Series(False, index=w_all.index)),
+        ("tips_up", f"실질금리 급등 ({tips_tag} ≥ +10bp)", w_all["TIPS10"] >= 0.10 if "TIPS10" in w_all else pd.Series(False, index=w_all.index)),
+        ("tips_dn", f"실질금리 급락 ({tips_tag} ≤ -10bp)", w_all["TIPS10"] <= -0.10 if "TIPS10" in w_all else pd.Series(False, index=w_all.index)),
     ]
     stress_rows_html = []
-    for lbl, mask in stress_masks:
+    stress_summary: dict = {}
+    for skey, lbl, mask in stress_masks:
         sub = w_all[mask.fillna(False)]
         cnt = len(sub)
         if cnt < 5:
@@ -932,6 +1287,11 @@ def main() -> None:
         g_krw = float((np.exp(sub["GLD_KRW"]) - 1.0).mean() * 100.0) if "GLD_KRW" in sub else np.nan
         tlt_m = float((np.exp(sub["TLT"]) - 1.0).mean() * 100.0) if "TLT" in sub else np.nan
         r_spy, p_spy, _ = safe_pearson(sub["GLD"], sub["SPY"]) if "SPY" in sub else (None, None, 0)
+
+        if skey == "spy_crash":
+            stress_summary["spy_crash_cnt"] = cnt
+            stress_summary["spy_crash_usd"] = g_usd
+            stress_summary["spy_crash_krw"] = None if pd.isna(g_krw) else g_krw
 
         def fmt_ret(v: float) -> str:
             if pd.isna(v):
@@ -944,7 +1304,6 @@ def main() -> None:
             f"{fmt_ret(g_usd)}{fmt_ret(g_krw)}{fmt_ret(tlt_m)}{fmt_corr_cell(r_spy, p_spy)}</tr>"
         )
 
-    # Tab 4-B: 국제 금(USD) vs 한투 ISA 원화 금(GLD_KRW)
     isa_factors = [
         ("TIPS10", get_display_name("TIPS10", "10Y TIPS 실질금리", proxy_used)),
         ("DXY", "달러 인덱스 (DXY)"),
@@ -974,16 +1333,13 @@ def main() -> None:
         if (krw_dxy_60 is not None and krw_dxy_60 < 0.25)
         else "현재 KRW-DXY 동조화(강달러 시 원화 환율 자연 완충 작동)"
     )
-    krw_60_txt = f"{krw_dxy_60:+.2f}" if krw_dxy_60 is not None else "-"
-    krw_1y_txt = f"{krw_dxy_1y:+.2f}" if krw_dxy_1y is not None else "-"
     krw_note = (
-        f"* <b>한투 ISA (SOL 국제금 · 환노출) 진단:</b> 최근 60일 KRW-DXY 상관계수 <b>{krw_60_txt}</b> "
-        f"(1년 주간 <b>{krw_1y_txt}</b>) → {krw_state}."
+        f"* <b>한투 ISA (SOL 국제금 · 환노출) 진단:</b> 최근 60일 KRW-DXY 상관계수 <b>{fmt_val(krw_dxy_60)}</b> "
+        f"(1년 주간 <b>{fmt_val(krw_dxy_1y)}</b>) → {krw_state}."
     )
 
-    # 상단 요약 진단 배지
-    r_tips_1y, _, _ = safe_pearson(w_1y["GLD"], w_1y["TIPS10"]) if "TIPS10" in w_1y else (None, None, 0)
-    r_dxy_1y, _, _ = safe_pearson(w_1y["GLD"], w_1y["DXY"]) if "DXY" in w_1y else (None, None, 0)
+    r_tips_1y = score_map.get("TIPS10", {}).get("r1y")
+    r_dxy_1y = score_map.get("DXY", {}).get("r1y")
     r2_2y_val = (ols_2y["r2"] * 100.0) if ols_2y else 0.0
 
     if r_tips_1y is not None and r_tips_1y <= -0.40 and r2_2y_val >= 35.0:
@@ -994,6 +1350,7 @@ def main() -> None:
         regime_pill = "<span class='pill warn'>레짐 진단: 전통 금리 ↔ 구조적 수급 줄다리기</span>"
 
     last_dt = daily_df.index[-1]
+    last_date_str = last_dt.strftime("%Y-%m-%d")
     last_gld = float(daily_df["GLD"].iloc[-1])
     last_dxy = float(daily_df["DXY"].dropna().iloc[-1]) if "DXY" in daily_df and not daily_df["DXY"].dropna().empty else np.nan
     last_krw = float(daily_df["USDKRW"].dropna().iloc[-1]) if "USDKRW" in daily_df and not daily_df["USDKRW"].dropna().empty else np.nan
@@ -1007,15 +1364,14 @@ def main() -> None:
 
     if fred_ok_cnt >= 5:
         src_pill = "<span class='pill ok'>소스: FRED 공식</span>"
+        src_tag = "데이터: FRED 공식 + yfinance"
         proxy_note = ""
     else:
         src_pill = "<span class='pill blue'>소스: 시장 ETF 프록시 복구</span>"
+        src_tag = "데이터: 시장 ETF 프록시 + yfinance"
         proxy_note = " (FRED 서버 응답 지연으로 금리·물가·신용 지표는 ^TNX·TIP·IEF·HYG 시장 듀레이션 역산 프록시로 자동 대체되었습니다.)"
 
-    tips_1y_txt = f"{r_tips_1y:+.2f}" if r_tips_1y is not None else "-"
-    dxy_1y_txt = f"{r_dxy_1y:+.2f}" if r_dxy_1y is not None else "-"
     corr_pill_cls = "ok" if (r_tips_1y is not None and r_tips_1y < -0.3) else "warn"
-
     top_pills = "".join([
         regime_pill,
         src_pill,
@@ -1023,17 +1379,17 @@ def main() -> None:
         rate_pill,
         f"<span class='pill'>DXY: {last_dxy:.2f}</span>" if pd.notna(last_dxy) else "",
         f"<span class='pill'>USD/KRW: {last_krw:,.1f}</span>" if pd.notna(last_krw) else "",
-        f"<span class='pill {corr_pill_cls}'>1Y 상관(TIPS / DXY): {tips_1y_txt} / {dxy_1y_txt}</span>",
+        f"<span class='pill {corr_pill_cls}'>1Y 상관(TIPS / DXY): {fmt_val(r_tips_1y)} / {fmt_val(r_dxy_1y)}</span>",
     ])
 
     now_str = datetime.now(TZ_KR).strftime("%Y-%m-%d %H:%M KST")
-    sample_span = f"{OLD_REGIME_START} ~ {last_dt.strftime('%Y-%m-%d')}"
+    sample_span = f"{OLD_REGIME_START} ~ {last_date_str}"
     gap_str = f"{gap_payload['gap_pct']:+.1f}%"
 
     html = (
         HTML_TEMPLATE
         .replace("__SAMPLE_SPAN__", sample_span)
-        .replace("__LAST_DATE__", last_dt.strftime("%Y-%m-%d"))
+        .replace("__LAST_DATE__", last_date_str)
         .replace("__NOW_STR__", now_str)
         .replace("__TOP_PILLS__", top_pills)
         .replace("__SCORE_ROWS__", "".join(score_rows_html))
@@ -1050,9 +1406,25 @@ def main() -> None:
         .replace("__GAP_JSON__", json.dumps(gap_payload))
     )
 
+    briefing_html = build_briefing_html({
+        "last_date": last_date_str,
+        "now_str": now_str,
+        "src_tag": src_tag,
+        "score_map": score_map,
+        "ols_old": ols_old,
+        "ols_new": ols_new,
+        "ols_2y": ols_2y,
+        "gap_payload": gap_payload,
+        "lag_info": lag_info,
+        "stress_summary": stress_summary,
+        "krw_dxy_60": krw_dxy_60,
+        "krw_dxy_1y": krw_dxy_1y,
+    })
+
     OUT_HTML.parent.mkdir(parents=True, exist_ok=True)
     OUT_HTML.write_text(html, encoding="utf-8")
-    print(f"[4/4] 완료! HTML={OUT_HTML} | FRED={fred_ok_cnt}/9 | 프록시={sorted(proxy_used)} | 2022~ 구조적 괴리={gap_str}")
+    OUT_BRIEFING_HTML.write_text(briefing_html, encoding="utf-8")
+    print(f"[4/4] 완료! 대시보드={OUT_HTML} | 자동브리핑={OUT_BRIEFING_HTML} | 구조적 괴리={gap_str}")
 
 
 if __name__ == "__main__":
