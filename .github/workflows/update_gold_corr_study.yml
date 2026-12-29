@@ -19,7 +19,10 @@ jobs:
       - name: Install dependencies
         run: pip install yfinance pandas numpy requests scipy
       - name: Run Gold Correlation Study
-        run: python study_gold_correlations.py
+        run: python -u study_gold_correlations.py
+        env:
+          PYTHONUNBUFFERED: "1"
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
       - name: Commit & Push Study Report
         run: |
           git config user.name "github-actions[bot]"
