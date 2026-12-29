@@ -1,5 +1,8 @@
 import io
 import json
+import logging
+import os
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -9,6 +12,8 @@ import pandas as pd
 import requests
 import yfinance as yf
 from scipy import stats
+
+logging.getLogger("yfinance").setLevel(logging.CRITICAL)
 
 try:
     TZ_KR = ZoneInfo("Asia/Seoul")
@@ -23,6 +28,7 @@ NEW_REGIME_START = "2022-01-01"
 OUT_HTML = Path("docs/gold_corr_study.html")
 OUT_CSV = Path("gold_corr_metrics.csv")
 
+FRED_API_KEY = os.getenv("FRED_API_KEY", "").strip()
 HTTP_HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
 }
@@ -42,7 +48,15 @@ YF_TICKERS = {
     "COPPER": "HG=F",
     "WTI": "CL=F",
     "GDX": "GDX",
+    # FRED 차단/지연 시 자동 폴백용 시장 프록시
+    "TNX": "^TNX",     # 미국 10Y 명목금리 (%)
+    "IRX": "^IRX",     # 미국 3M 단기금리 (%)
+    "TIP": "TIP",      # 미국 TIPS 물가연동채 ETF
+    "IEF": "IEF",      # 미국 7-10Y 명목국채 ETF
+    "HYG": "HYG",      # 미국 하이일드 회사채 ETF
 }
+
+YIELD_LIKE_KEYS = {"TNX", "IRX", "VIX", "VIX3M"}
 
 FRED_SERIES = {
     "TIPS10": "DFII10",       # 미국 10년물 실질금리 (%)
@@ -56,7 +70,7 @@ FRED_SERIES = {
     "RRP": "RRPONTSYD",       # 역레포 잔액 (Billions USD)
 }
 
-# (컬럼키, 한글명, 그룹, 변환방식: 'logret' | 'diff', 이론방향)
+# (컬럼키, 기본 한글명, 그룹, 변환방식: 'logret' | 'diff', 이론방향)
 FACTOR_SPECS = [
     ("TIPS10", "미국 10Y 실질금리 (TIPS)", "금리·물가", "diff", "음(-)"),
     ("US10Y", "미국 10Y 명목금리", "금리·물가", "diff", "음(-)"),
@@ -78,68 +92,200 @@ FACTOR_SPECS = [
     ("WTI", "WTI 원유 선물", "원자재·귀금속", "logret", "양(+)"),
 ]
 
+PROXY_LABEL_MAP = {
+    "TIPS10": "미국 10Y 실질금리 (TIP 역산)",
+    "US10Y": "미국 10Y 명목금리 (^TNX)",
+    "BEI10": "미국 10Y 기대물가 (TIP/IEF)",
+    "SPREAD_10Y2Y": "장단기 금리차 (10Y-3M 프록시)",
+    "HY_OAS": "하이일드 스프레드 (HYG/IEF)",
+}
 
-def fetch_yf_series(symbol: str, start: str = START_DATE) -> pd.Series | None:
+
+def clean_series(s: pd.Series, allow_zero: bool = False) -> pd.Series | None:
+    if s is None or s.empty:
+        return None
+    s = pd.to_numeric(s, errors="coerce")
+    if not allow_zero:
+        s = s.where(s > 0)
+    s = s.dropna()
+    if s.empty:
+        return None
+    idx = pd.to_datetime(s.index)
+    if idx.tz is not None:
+        idx = idx.tz_localize(None)
+    s.index = idx.normalize()
+    return s[~s.index.duplicated(keep="last")].sort_index()
+
+
+def fetch_yf_batch(tickers_map: dict[str, str], start: str = START_DATE) -> dict[str, pd.Series]:
+    """yfinance 일괄 배치 다운로드 + 누락분 개별 보강."""
+    sym_list = list(tickers_map.values())
+    out: dict[str, pd.Series] = {}
+
     try:
-        hist = yf.Ticker(symbol).history(start=start, auto_adjust=True)
-        if hist is None or hist.empty or "Close" not in hist.columns:
-            return None
-        s = hist["Close"].replace(0, np.nan).dropna()
-        if s.index.tz is not None:
-            s.index = s.index.tz_localize(None)
-        s.index = s.index.normalize()
-        s = s[~s.index.duplicated(keep="last")].sort_index()
-        return s
+        raw = yf.download(
+            tickers=sym_list,
+            start=start,
+            auto_adjust=True,
+            group_by="ticker",
+            threads=True,
+            progress=False,
+        )
+        if raw is not None and not raw.empty:
+            is_multi = isinstance(raw.columns, pd.MultiIndex)
+            for key, sym in tickers_map.items():
+                try:
+                    if is_multi and sym in raw.columns.get_level_values(0):
+                        sub = raw[sym]
+                        s_raw = sub["Close"] if "Close" in sub.columns else None
+                    elif (not is_multi) and ("Close" in raw.columns) and len(sym_list) == 1:
+                        s_raw = raw["Close"]
+                    else:
+                        s_raw = None
+                    s = clean_series(s_raw, allow_zero=(key in YIELD_LIKE_KEYS))
+                    if s is not None and len(s) > 100:
+                        out[key] = s
+                except Exception:
+                    pass
     except Exception as e:
-        print(f"[WARN] yfinance {symbol} 조회 실패: {e}")
+        print(f"[WARN] yfinance 배치 다운로드 오류: {e}")
+
+    # 배치에서 빠진 티커만 개별 폴백
+    missing = [(k, sym) for k, sym in tickers_map.items() if k not in out]
+    for key, sym in missing:
+        try:
+            hist = yf.Ticker(sym).history(start=start, auto_adjust=True)
+            if hist is not None and not hist.empty and "Close" in hist.columns:
+                s = clean_series(hist["Close"], allow_zero=(key in YIELD_LIKE_KEYS))
+                if s is not None and len(s) > 100:
+                    out[key] = s
+        except Exception as e:
+            print(f"[WARN] yfinance 개별 조회 실패 ({sym}): {e}")
+
+    return out
+
+
+def fetch_fred_single(series_id: str, start: str = START_DATE) -> pd.Series | None:
+    """1순위: 공식 FRED JSON API (키 있을 때) / 2순위: 공개 CSV (짧은 타임아웃 1회)."""
+    if FRED_API_KEY:
+        try:
+            url = "https://api.stlouisfed.org/fred/series/observations"
+            params = {
+                "series_id": series_id,
+                "api_key": FRED_API_KEY,
+                "file_type": "json",
+                "observation_start": start,
+            }
+            res = requests.get(url, params=params, headers=HTTP_HEADERS, timeout=(4, 8))
+            res.raise_for_status()
+            obs = res.json().get("observations", [])
+            rows = []
+            for o in obs:
+                val_s = o.get("value", ".")
+                if val_s in (".", "", None):
+                    continue
+                try:
+                    rows.append((o["date"], float(val_s)))
+                except ValueError:
+                    continue
+            if rows:
+                df = pd.DataFrame(rows, columns=["date", "val"])
+                df["date"] = pd.to_datetime(df["date"])
+                s = df.set_index("date")["val"].sort_index()
+                return s[~s.index.duplicated(keep="last")]
+        except Exception as e:
+            print(f"[WARN] FRED API {series_id} 실패: {e}")
+
+    # 공개 CSV 빠른 시도 (차단 시 최대 5초 내 즉시 종료)
+    try:
+        url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}"
+        res = requests.get(url, headers=HTTP_HEADERS, timeout=(3, 5))
+        res.raise_for_status()
+        df = pd.read_csv(io.StringIO(res.text), na_values=[".", "", "NaN"])
+        if df.shape[1] < 2:
+            return None
+        dt_col, val_col = df.columns[0], df.columns[1]
+        df[dt_col] = pd.to_datetime(df[dt_col], errors="coerce")
+        df[val_col] = pd.to_numeric(df[val_col], errors="coerce")
+        df = df.dropna(subset=[dt_col, val_col]).sort_values(dt_col)
+        s = df.set_index(dt_col)[val_col]
+        s = s[s.index >= pd.Timestamp(start)]
+        return s[~s.index.duplicated(keep="last")]
+    except Exception:
         return None
 
 
-def fetch_fred_series(series_id: str, start: str = START_DATE) -> pd.Series | None:
-    url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}"
-    for attempt in range(2):
-        try:
-            res = requests.get(url, headers=HTTP_HEADERS, timeout=20)
-            res.raise_for_status()
-            df = pd.read_csv(io.StringIO(res.text), na_values=[".", "", "NaN"])
-            if df.shape[1] < 2:
-                return None
-            dt_col, val_col = df.columns[0], df.columns[1]
-            df[dt_col] = pd.to_datetime(df[dt_col], errors="coerce")
-            df[val_col] = pd.to_numeric(df[val_col], errors="coerce")
-            df = df.dropna(subset=[dt_col, val_col]).sort_values(dt_col)
-            s = df.set_index(dt_col)[val_col]
-            s = s[s.index >= pd.Timestamp(start)]
-            s = s[~s.index.duplicated(keep="last")]
-            return s
-        except Exception as e:
-            if attempt == 1:
-                print(f"[WARN] FRED {series_id} 조회 실패: {e}")
-    return None
+def fetch_fred_parallel(series_map: dict[str, str], start: str = START_DATE) -> dict[str, pd.Series]:
+    out: dict[str, pd.Series] = {}
+    with ThreadPoolExecutor(max_workers=len(series_map)) as ex:
+        fut_map = {ex.submit(fetch_fred_single, fid, start): key for key, fid in series_map.items()}
+        for fut in as_completed(fut_map):
+            key = fut_map[fut]
+            try:
+                s = fut.result()
+                if s is not None and len(s) > 50:
+                    out[key] = s
+            except Exception:
+                pass
+    return out
 
 
-def collect_raw_data() -> pd.DataFrame:
-    print("[1/4] yfinance & FRED 데이터 수집 중...")
-    series_map: dict[str, pd.Series] = {}
+def collect_raw_data() -> tuple[pd.DataFrame, set[str], int]:
+    mode_txt = "공식 FRED API + yfinance" if FRED_API_KEY else "yfinance 배치 + FRED 병렬(자동 프록시 폴백)"
+    print(f"[1/4] 데이터 수집 시작 ({mode_txt})...")
 
-    for key, sym in YF_TICKERS.items():
-        s = fetch_yf_series(sym)
-        if s is not None and len(s) > 100:
-            series_map[key] = s
-
+    series_map = fetch_yf_batch(YF_TICKERS, start=START_DATE)
     if "GLD" not in series_map:
         raise RuntimeError("핵심 타깃 GLD 데이터를 가져오지 못했습니다.")
 
-    # DXY가 비어있거나 짧으면 UUP로 자동 폴백
     if "DXY" not in series_map or len(series_map["DXY"]) < 500:
         if "UUP" in series_map:
             print("[INFO] DXY 대신 UUP를 달러 프록시로 사용합니다.")
             series_map["DXY"] = series_map["UUP"]
 
-    for key, fid in FRED_SERIES.items():
-        s = fetch_fred_series(fid)
-        if s is not None and len(s) > 50:
-            series_map[key] = s
+    fred_map = fetch_fred_parallel(FRED_SERIES, start=START_DATE)
+    fred_ok_cnt = len(fred_map)
+    series_map.update(fred_map)
+    print(f"    -> yfinance {len(series_map) - fred_ok_cnt}종 / FRED {fred_ok_cnt}/{len(FRED_SERIES)}종 수집 완료")
+
+    proxy_used: set[str] = set()
+
+    # 1) US10Y 폴백: ^TNX (실제 미국 10년물 국채금리 %)
+    if "US10Y" not in series_map and "TNX" in series_map:
+        series_map["US10Y"] = series_map["TNX"]
+        proxy_used.add("US10Y")
+
+    # 2) 장단기 금리차 폴백: ^TNX - ^IRX (10Y - 3M, %p)
+    if "SPREAD_10Y2Y" not in series_map and "TNX" in series_map and "IRX" in series_map:
+        idx_sp = series_map["TNX"].index.intersection(series_map["IRX"].index)
+        series_map["SPREAD_10Y2Y"] = (series_map["TNX"].loc[idx_sp] - series_map["IRX"].loc[idx_sp]).dropna()
+        proxy_used.add("SPREAD_10Y2Y")
+
+    # 3) TIPS10 폴백: TIP ETF 듀레이션(~6.7년) 기반 실질금리 변화량(%p) 역산 수준
+    #    Δ(-ln(TIP) / 6.7 * 100) ≈ Δ(10Y TIPS 실질금리, %p)
+    if "TIPS10" not in series_map and "TIP" in series_map:
+        s_tip = series_map["TIP"].where(series_map["TIP"] > 0).dropna()
+        series_map["TIPS10"] = (-np.log(s_tip) / 6.7) * 100.0
+        proxy_used.add("TIPS10")
+
+    # 4) BEI10 폴백: TIP / IEF 비율 기반 기대물가 변화량(%p) 역산 수준
+    #    Δ(+ln(TIP/IEF) / 6.7 * 100) ≈ Δ(10Y BEI, %p)
+    if "BEI10" not in series_map and "TIP" in series_map and "IEF" in series_map:
+        idx_b = series_map["TIP"].index.intersection(series_map["IEF"].index)
+        ratio = (series_map["TIP"].loc[idx_b] / series_map["IEF"].loc[idx_b]).where(lambda x: x > 0).dropna()
+        series_map["BEI10"] = (np.log(ratio) / 6.7) * 100.0
+        proxy_used.add("BEI10")
+
+    # 5) HY_OAS 폴백: HYG / IEF 비율(스프레드 듀레이션 ~3.8년) 기반 신용스프레드 변화량(%p) 역산 수준
+    #    Δ(-ln(HYG/IEF) / 3.8 * 100) ≈ Δ(HY OAS, %p)
+    if "HY_OAS" not in series_map and "HYG" in series_map and "IEF" in series_map:
+        idx_h = series_map["HYG"].index.intersection(series_map["IEF"].index)
+        ratio_h = (series_map["HYG"].loc[idx_h] / series_map["IEF"].loc[idx_h]).where(lambda x: x > 0).dropna()
+        series_map["HY_OAS"] = (-np.log(ratio_h) / 3.8) * 100.0
+        proxy_used.add("HY_OAS")
+
+    if proxy_used:
+        print(f"    -> FRED 누락분 시장 프록시 자동 복구: {sorted(proxy_used)}")
 
     # 원화 환산 금 (한투 ISA SOL 국제금 프록시 = GLD * USD/KRW)
     if "USDKRW" in series_map:
@@ -157,25 +303,32 @@ def collect_raw_data() -> pd.DataFrame:
             rrp_t = pd.Series(0.0, index=liq_idx)
         net_liq = (walcl_t - tga_t - rrp_t).dropna()
         net_liq = net_liq[net_liq > 0]
-        series_map["NET_LIQ"] = net_liq
+        if len(net_liq) > 50:
+            series_map["NET_LIQ"] = net_liq
 
-    # GLD 거래일 기준 일간 병합 (주간 FRED 지표는 최대 10영업일 forward-fill)
+    # GLD 거래일 기준 병합 (주간 FRED 지표는 최대 10영업일 forward-fill)
     base_idx = series_map["GLD"].index
     daily_df = pd.DataFrame(index=base_idx)
+    skip_raw = {"TNX", "IRX", "TIP", "IEF", "HYG", "WALCL", "TGA", "RRP"}
     for k, s in series_map.items():
+        if k in skip_raw:
+            continue
         combined_idx = base_idx.union(s.index).sort_values()
         s_filled = s.reindex(combined_idx).ffill(limit=10)
         daily_df[k] = s_filled.reindex(base_idx)
 
-    print(f"    -> 수집 완료: {len(daily_df)}거래일 · {len(daily_df.columns)}개 시리즈 ({base_idx[0].date()} ~ {base_idx[-1].date()})")
-    return daily_df
+    print(f"    -> 최종 패널 완성: {len(daily_df)}거래일 · {len(daily_df.columns)}개 변수 ({base_idx[0].date()} ~ {base_idx[-1].date()})")
+    return daily_df, proxy_used, fred_ok_cnt
 
 
 def build_change_frames(daily_df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """일간 변화량, 주간(W-FRI) 수준, 주간 변화량 데이터프레임 생성."""
     weekly_lvl = daily_df.resample("W-FRI").last().dropna(subset=["GLD"])
 
-    logret_cols = {"GLD", "GLD_KRW", "DXY", "UUP", "USDCNY", "USDJPY", "USDKRW", "NET_LIQ", "SPY", "TLT", "SLV", "COPPER", "WTI", "GDX"}
+    logret_cols = {
+        "GLD", "GLD_KRW", "DXY", "UUP", "USDCNY", "USDJPY", "USDKRW",
+        "NET_LIQ", "SPY", "TLT", "SLV", "COPPER", "WTI", "GDX",
+    }
     diff_cols = {"TIPS10", "US10Y", "BEI10", "SPREAD_10Y2Y", "HY_OAS", "NFCI", "VIX", "VIX3M"}
 
     daily_chg = pd.DataFrame(index=daily_df.index)
@@ -220,16 +373,18 @@ def run_standardized_ols(
     start: str | None = None,
     end: str | None = None,
 ) -> dict | None:
-    sub = df_chg[[target_col] + [c for c in factor_cols if c in df_chg.columns]].copy()
+    used_cols = [c for c in factor_cols if c in df_chg.columns]
+    if not used_cols:
+        return None
+    sub = df_chg[[target_col] + used_cols].copy()
     if start:
         sub = sub[sub.index >= pd.Timestamp(start)]
     if end:
         sub = sub[sub.index <= pd.Timestamp(end)]
     sub = sub.replace([np.inf, -np.inf], np.nan).dropna()
-    used_cols = [c for c in factor_cols if c in sub.columns]
     n = len(sub)
     k = len(used_cols)
-    if n < max(30, k + 10) or k == 0:
+    if n < max(30, k + 10):
         return None
 
     y = sub[target_col].values * 100.0  # 주간 수익률 (%)
@@ -284,7 +439,7 @@ def build_macro_fair_value_gap(weekly_chg: pd.DataFrame) -> dict:
     train = sub[(sub.index >= pd.Timestamp(OLD_REGIME_START)) & (sub.index <= pd.Timestamp(OLD_REGIME_END))]
     test = sub[sub.index >= pd.Timestamp(NEW_REGIME_START)]
 
-    if len(train) < 100 or len(test) < 20:
+    if len(train) < 100 or len(test) < 20 or not core_cols:
         return {"labels": [], "actual": [], "pred": [], "gap_pct": 0.0, "train_r2": 0.0}
 
     X_tr = np.column_stack([np.ones(len(train)), train[core_cols].values])
@@ -311,6 +466,12 @@ def build_macro_fair_value_gap(weekly_chg: pd.DataFrame) -> dict:
 
 def json_safe_list(s: pd.Series) -> list:
     return [None if (pd.isna(v) or not np.isfinite(v)) else round(float(v), 3) for v in s]
+
+
+def get_display_name(col: str, default_name: str, proxy_used: set[str]) -> str:
+    if col in proxy_used and col in PROXY_LABEL_MAP:
+        return PROXY_LABEL_MAP[col]
+    return default_name
 
 
 HTML_TEMPLATE = """<!DOCTYPE html>
@@ -417,7 +578,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     </table>
     <div class="note">
       * <b>허구적 상관 방지:</b> 가격 절대값이 아니라 주간 로그수익률(Δln P) 및 금리·스프레드 변화폭(Δr)으로 산출했습니다.
-      <b>Δr</b>은 신 레짐(2022~) 상관계수에서 구 레짐(2010~2021) 상관계수를 뺀 값으로, TIPS·DXY에서 양(+)의 Δr이 커질수록 전통 역상관이 약해졌음(탈동조화)을 뜻합니다.
+      <b>Δr</b>은 신 레짐(2022~) 상관계수에서 구 레짐(2010~2021) 상관계수를 뺀 값으로, TIPS·DXY에서 양(+)의 Δr이 커질수록 전통 역상관이 약해졌음(탈동조화)을 뜻합니다. __PROXY_NOTE__
     </div>
   </div>
 
@@ -597,7 +758,7 @@ function switchTab(tabId, btn) {
 
 
 def main() -> None:
-    daily_df = collect_raw_data()
+    daily_df, proxy_used, fred_ok_cnt = collect_raw_data()
     daily_chg, weekly_lvl, weekly_chg = build_change_frames(daily_df)
 
     print("[2/4] 상관 스코어카드 & 레짐 시프트 분석 중...")
@@ -609,9 +770,10 @@ def main() -> None:
     score_rows_html = []
     csv_records = []
 
-    for col, label, grp, transform, theory in FACTOR_SPECS:
+    for col, raw_label, grp, transform, theory in FACTOR_SPECS:
         if col not in weekly_chg.columns:
             continue
+        label = get_display_name(col, raw_label, proxy_used)
         r60, p60, _ = safe_pearson(d_60["GLD"], d_60[col])
         r1y, p1y, _ = safe_pearson(w_1y["GLD"], w_1y[col])
         rold, pold, _ = safe_pearson(w_old["GLD"], w_old[col])
@@ -633,11 +795,12 @@ def main() -> None:
             else:
                 diag = "<span class='muted'>안정적</span>"
 
-        dr_html = (
-            f"<td class='{'warn' if abs(delta_r) >= 0.20 else 'muted'}'>{delta_r:+.2f}</td>"
-            if delta_r is not None
-            else "<td class='muted'>-</td>"
-        )
+        if delta_r is not None:
+            dr_cls = "warn" if abs(delta_r) >= 0.20 else "muted"
+            dr_html = f"<td class='{dr_cls}'>{delta_r:+.2f}</td>"
+        else:
+            dr_html = "<td class='muted'>-</td>"
+
         t_txt = "Δln(수익률)" if transform == "logret" else "Δ(변화폭)"
         hl = " class='hl'" if col in ("TIPS10", "DXY", "BEI10") else ""
         score_rows_html.append(
@@ -649,6 +812,7 @@ def main() -> None:
         csv_records.append({
             "factor": col,
             "label": label,
+            "source": "proxy" if col in proxy_used else "direct",
             "group": grp,
             "transform": transform,
             "corr_60d_daily": round(r60, 4) if r60 is not None else np.nan,
@@ -679,10 +843,10 @@ def main() -> None:
 
     # 다중회귀 (구 레짐 vs 신 레짐 vs 최근 2년)
     ols_factors = [
-        ("TIPS10", "10Y TIPS 실질금리 (Δ)"),
+        ("TIPS10", get_display_name("TIPS10", "10Y TIPS 실질금리 (Δ)", proxy_used)),
         ("DXY", "달러 인덱스 DXY (Δln)"),
-        ("BEI10", "10Y 기대물가 BEI (Δ)"),
-        ("HY_OAS", "HY 스프레드 (Δ)"),
+        ("BEI10", get_display_name("BEI10", "10Y 기대물가 BEI (Δ)", proxy_used)),
+        ("HY_OAS", get_display_name("HY_OAS", "HY 스프레드 (Δ)", proxy_used)),
         ("NET_LIQ", "연준 순유동성 (Δln)"),
     ]
     f_keys = [k for k, _ in ols_factors if k in weekly_chg.columns]
@@ -702,6 +866,8 @@ def main() -> None:
 
     ols_rows_html = []
     for k, lbl in ols_factors:
+        if k not in weekly_chg.columns:
+            continue
         ols_rows_html.append(
             f"<tr><td><b>{lbl}</b></td>{fmt_beta(ols_old, k)}{fmt_beta(ols_new, k)}{fmt_beta(ols_2y, k)}</tr>"
         )
@@ -720,10 +886,10 @@ def main() -> None:
 
     # 시차(Lead-Lag) 교차상관 (신 레짐 2022~현재)
     lag_specs = [
-        ("TIPS10", "10Y TIPS 실질금리"),
+        ("TIPS10", get_display_name("TIPS10", "10Y TIPS 실질금리", proxy_used)),
         ("DXY", "달러 인덱스 (DXY)"),
-        ("BEI10", "10Y 기대물가 (BEI)"),
-        ("HY_OAS", "HY 스프레드"),
+        ("BEI10", get_display_name("BEI10", "10Y 기대물가 (BEI)", proxy_used)),
+        ("HY_OAS", get_display_name("HY_OAS", "HY 스프레드", proxy_used)),
         ("NET_LIQ", "연준 순유동성"),
         ("SPY", "S&P 500 (SPY)"),
     ]
@@ -735,8 +901,6 @@ def main() -> None:
         cells = []
         best_lag, best_abs = 0, -1.0
         for lg in lags:
-            # lg < 0: 거시변수가 선행 (factor.shift(|lg|) vs GLD_t)
-            # lg > 0: 거시변수가 후행 (factor.shift(-lg) vs GLD_t)
             s_shifted = w_new[k].shift(-lg)
             r_v, p_v, _ = safe_pearson(w_new["GLD"], s_shifted)
             cells.append(fmt_corr_cell(r_v, p_v))
@@ -749,19 +913,20 @@ def main() -> None:
     # Tab 4-A: 위기장 조건부 분석 (2010~현재)
     w_all = weekly_chg[weekly_chg.index >= pd.Timestamp(OLD_REGIME_START)].copy()
     w_lvl_all = weekly_lvl.reindex(w_all.index)
+    tips_tag = "TIP 역산" if "TIPS10" in proxy_used else "TIPS"
     stress_masks = [
         ("전체 주간 (기준)", pd.Series(True, index=w_all.index)),
         ("주식 급락 주간 (SPY ≤ -1.5%)", w_all["SPY"] <= -0.015 if "SPY" in w_all else pd.Series(False, index=w_all.index)),
         ("공포장 (VIX ≥ 25)", w_lvl_all["VIX"] >= 25.0 if "VIX" in w_lvl_all else pd.Series(False, index=w_all.index)),
-        ("실질금리 급등 (TIPS ≥ +10bp)", w_all["TIPS10"] >= 0.10 if "TIPS10" in w_all else pd.Series(False, index=w_all.index)),
-        ("실질금리 급락 (TIPS ≤ -10bp)", w_all["TIPS10"] <= -0.10 if "TIPS10" in w_all else pd.Series(False, index=w_all.index)),
+        (f"실질금리 급등 ({tips_tag} ≥ +10bp)", w_all["TIPS10"] >= 0.10 if "TIPS10" in w_all else pd.Series(False, index=w_all.index)),
+        (f"실질금리 급락 ({tips_tag} ≤ -10bp)", w_all["TIPS10"] <= -0.10 if "TIPS10" in w_all else pd.Series(False, index=w_all.index)),
     ]
     stress_rows_html = []
     for lbl, mask in stress_masks:
         sub = w_all[mask.fillna(False)]
         cnt = len(sub)
         if cnt < 5:
-            stress_rows_html.append(f"<tr><td>{lbl} (0주)</td><td colspan='4' class='muted'>표본 부족</td></tr>")
+            stress_rows_html.append(f"<tr><td>{lbl} ({cnt}주)</td><td colspan='4' class='muted'>표본 부족</td></tr>")
             continue
         g_usd = float((np.exp(sub["GLD"]) - 1.0).mean() * 100.0)
         g_krw = float((np.exp(sub["GLD_KRW"]) - 1.0).mean() * 100.0) if "GLD_KRW" in sub else np.nan
@@ -781,10 +946,10 @@ def main() -> None:
 
     # Tab 4-B: 국제 금(USD) vs 한투 ISA 원화 금(GLD_KRW)
     isa_factors = [
-        ("TIPS10", "10Y TIPS 실질금리"),
+        ("TIPS10", get_display_name("TIPS10", "10Y TIPS 실질금리", proxy_used)),
         ("DXY", "달러 인덱스 (DXY)"),
-        ("US10Y", "10Y 명목금리"),
-        ("HY_OAS", "HY 스프레드"),
+        ("US10Y", get_display_name("US10Y", "10Y 명목금리", proxy_used)),
+        ("HY_OAS", get_display_name("HY_OAS", "HY 스프레드", proxy_used)),
         ("SPY", "S&P 500 (SPY)"),
         ("USDKRW", "원/달러 환율 (USD/KRW)"),
     ]
@@ -809,10 +974,11 @@ def main() -> None:
         if (krw_dxy_60 is not None and krw_dxy_60 < 0.25)
         else "현재 KRW-DXY 동조화(강달러 시 원화 환율 자연 완충 작동)"
     )
+    krw_60_txt = f"{krw_dxy_60:+.2f}" if krw_dxy_60 is not None else "-"
+    krw_1y_txt = f"{krw_dxy_1y:+.2f}" if krw_dxy_1y is not None else "-"
     krw_note = (
-        f"* <b>한투 ISA (SOL 국제금 · 환노출) 진단:</b> 최근 60일 KRW-DXY 상관계수 <b>"
-        f"{f'{krw_dxy_60:+.2f}' if krw_dxy_60 is not None else '-'}</b> (1년 주간 "
-        f"<b>{f'{krw_dxy_1y:+.2f}' if krw_dxy_1y is not None else '-'}</b>) → {krw_state}."
+        f"* <b>한투 ISA (SOL 국제금 · 환노출) 진단:</b> 최근 60일 KRW-DXY 상관계수 <b>{krw_60_txt}</b> "
+        f"(1년 주간 <b>{krw_1y_txt}</b>) → {krw_state}."
     )
 
     # 상단 요약 진단 배지
@@ -829,17 +995,35 @@ def main() -> None:
 
     last_dt = daily_df.index[-1]
     last_gld = float(daily_df["GLD"].iloc[-1])
-    last_tips = float(daily_df["TIPS10"].dropna().iloc[-1]) if "TIPS10" in daily_df and not daily_df["TIPS10"].dropna().empty else np.nan
     last_dxy = float(daily_df["DXY"].dropna().iloc[-1]) if "DXY" in daily_df and not daily_df["DXY"].dropna().empty else np.nan
     last_krw = float(daily_df["USDKRW"].dropna().iloc[-1]) if "USDKRW" in daily_df and not daily_df["USDKRW"].dropna().empty else np.nan
 
+    if "TIPS10" in daily_df and "TIPS10" not in proxy_used and not daily_df["TIPS10"].dropna().empty:
+        rate_pill = f"<span class='pill'>10Y TIPS: {float(daily_df['TIPS10'].dropna().iloc[-1]):.2f}%</span>"
+    elif "US10Y" in daily_df and not daily_df["US10Y"].dropna().empty:
+        rate_pill = f"<span class='pill'>US 10Y: {float(daily_df['US10Y'].dropna().iloc[-1]):.2f}%</span>"
+    else:
+        rate_pill = ""
+
+    if fred_ok_cnt >= 5:
+        src_pill = "<span class='pill ok'>소스: FRED 공식</span>"
+        proxy_note = ""
+    else:
+        src_pill = "<span class='pill blue'>소스: 시장 ETF 프록시 복구</span>"
+        proxy_note = " (FRED 서버 응답 지연으로 금리·물가·신용 지표는 ^TNX·TIP·IEF·HYG 시장 듀레이션 역산 프록시로 자동 대체되었습니다.)"
+
+    tips_1y_txt = f"{r_tips_1y:+.2f}" if r_tips_1y is not None else "-"
+    dxy_1y_txt = f"{r_dxy_1y:+.2f}" if r_dxy_1y is not None else "-"
+    corr_pill_cls = "ok" if (r_tips_1y is not None and r_tips_1y < -0.3) else "warn"
+
     top_pills = "".join([
         regime_pill,
+        src_pill,
         f"<span class='pill'>GLD: ${last_gld:,.2f}</span>",
-        f"<span class='pill'>10Y TIPS: {last_tips:.2f}%</span>" if pd.notna(last_tips) else "",
+        rate_pill,
         f"<span class='pill'>DXY: {last_dxy:.2f}</span>" if pd.notna(last_dxy) else "",
         f"<span class='pill'>USD/KRW: {last_krw:,.1f}</span>" if pd.notna(last_krw) else "",
-        f"<span class='pill {'ok' if r_tips_1y is not None and r_tips_1y < -0.3 else 'warn'}'>1Y 상관(TIPS / DXY): {f'{r_tips_1y:+.2f}' if r_tips_1y is not None else '-'} / {f'{r_dxy_1y:+.2f}' if r_dxy_1y is not None else '-'}</span>",
+        f"<span class='pill {corr_pill_cls}'>1Y 상관(TIPS / DXY): {tips_1y_txt} / {dxy_1y_txt}</span>",
     ])
 
     now_str = datetime.now(TZ_KR).strftime("%Y-%m-%d %H:%M KST")
@@ -853,6 +1037,7 @@ def main() -> None:
         .replace("__NOW_STR__", now_str)
         .replace("__TOP_PILLS__", top_pills)
         .replace("__SCORE_ROWS__", "".join(score_rows_html))
+        .replace("__PROXY_NOTE__", proxy_note)
         .replace("__OLS_ROWS__", "".join(ols_rows_html))
         .replace("__OLS_NOTE__", ols_note)
         .replace("__GAP_PCT__", gap_str)
@@ -867,7 +1052,7 @@ def main() -> None:
 
     OUT_HTML.parent.mkdir(parents=True, exist_ok=True)
     OUT_HTML.write_text(html, encoding="utf-8")
-    print(f"[4/4] 완료! HTML={OUT_HTML} | CSV={OUT_CSV} | 2022~ 구조적 괴리={gap_str}")
+    print(f"[4/4] 완료! HTML={OUT_HTML} | FRED={fred_ok_cnt}/9 | 프록시={sorted(proxy_used)} | 2022~ 구조적 괴리={gap_str}")
 
 
 if __name__ == "__main__":
