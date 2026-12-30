@@ -1,0 +1,36 @@
+name: Update US Macro Consensus Tracker
+
+on:
+  schedule:
+    - cron: "15 15 * * 1-5"  # 화~토 00:15 KST (미국 08:30·10:00 ET 지표 발표 직후)
+    - cron: "5 23 * * 1-5"   # 화~토 08:05 KST (미국장 마감 후 정산, 07:55 FedWatch와 충돌 회피)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  run-macro-tracker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: pip install pandas requests
+      - name: Generate Macro Consensus Tracker
+        run: python -u update_macro_tracker.py
+        env:
+          PYTHONUNBUFFERED: "1"
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+      - name: Commit & Push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/macro_tracker.html macro_tracker_latest.json
+          if ! git diff --staged --quiet; then
+            git commit -m "Update US Macro Consensus Tracker"
+            git pull --rebase
+            git push
+          fi
