@@ -1,6 +1,6 @@
 {
-  "updated_kst": "2026-12-30 13:32 KST",
-  "fred_status": "FRED 0/8 (CSV)",
+  "updated_kst": "2026-12-30 13:36 KST",
+  "fred_status": "FRED 8/8 (API)",
   "tv_status": "컨센서스 연동 OK",
   "upcoming": [
     {
@@ -43,7 +43,7 @@
       "badge_txt": "● 부합",
       "diff_basis": "vs 예상",
       "next_release": "01.28",
-      "source": "TV"
+      "source": "TV+FRED"
     },
     {
       "key": "core_pce_yoy",
@@ -59,7 +59,7 @@
       "badge_txt": "● 부합",
       "diff_basis": "vs 예상",
       "next_release": "01.28",
-      "source": "TV"
+      "source": "TV+FRED"
     },
     {
       "key": "core_cpi_yoy",
@@ -75,7 +75,7 @@
       "badge_txt": "● 부합",
       "diff_basis": "vs 예상",
       "next_release": "01.13",
-      "source": "TV"
+      "source": "TV+FRED"
     },
     {
       "key": "nfp",
@@ -91,7 +91,7 @@
       "badge_txt": "▼ -96K",
       "diff_basis": "vs 예상",
       "next_release": "01.08 (예상 +67K)",
-      "source": "TV"
+      "source": "TV+FRED"
     },
     {
       "key": "unrate",
@@ -107,7 +107,7 @@
       "badge_txt": "▼ -0.1%p",
       "diff_basis": "vs 예상",
       "next_release": "01.08 (예상 4.1%)",
-      "source": "TV"
+      "source": "TV+FRED"
     },
     {
       "key": "icsa",
@@ -123,7 +123,7 @@
       "badge_txt": "▼ -9K",
       "diff_basis": "vs 예상",
       "next_release": "12.31 (예상 190K)",
-      "source": "TV"
+      "source": "TV+FRED"
     },
     {
       "key": "ahe_yoy",
@@ -139,7 +139,7 @@
       "badge_txt": "● 부합",
       "diff_basis": "vs 예상",
       "next_release": "01.08 (예상 3.10%)",
-      "source": "TV"
+      "source": "TV+FRED"
     },
     {
       "key": "retail_mom",
@@ -155,7 +155,7 @@
       "badge_txt": "● 부합",
       "diff_basis": "vs 예상",
       "next_release": "01.15",
-      "source": "TV"
+      "source": "TV+FRED"
     },
     {
       "key": "ism_mfg",
@@ -195,15 +195,15 @@
       "code": "GDPNOW",
       "category": "성장",
       "cat_group": "growth",
-      "period": "–",
-      "previous": "–",
+      "period": "2026-10",
+      "previous": "+3.3%",
       "forecast": "모델추정",
-      "latest": "–",
-      "badge_cls": "flat",
-      "badge_txt": "–",
-      "diff_basis": "",
+      "latest": "+0.8%",
+      "badge_cls": "down",
+      "badge_txt": "▼ -2.5%p",
+      "diff_basis": "전기비",
       "next_release": "–",
-      "source": "대기"
+      "source": "FRED"
     }
   ]
 }
