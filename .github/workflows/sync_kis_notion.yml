@@ -1,7 +1,7 @@
 name: Sync KIS ISA to Notion
 
 on:
-  workflow_dispatch:         # cron-job.org 정시 호출 및 수동 즉시 실행용
+  workflow_dispatch:          # cron-job.org 정시 호출 및 수동 즉시 실행용
 
 jobs:
   sync-notion:
@@ -12,13 +12,15 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install dependencies
-        run: pip install requests python-dotenv pandas
-      - name: Run KIS ISA to Notion Sync
+        run: pip install requests python-dotenv pandas yfinance
+      - name: Run KIS ISA & Meritz Super365 to Notion Sync
         env:
           KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
           KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
           KIS_CANO: ${{ secrets.KIS_CANO }}
           KIS_ACNT_PRDT_CD: ${{ secrets.KIS_ACNT_PRDT_CD }}
+          MERITZ_APP_KEY: ${{ secrets.MERITZ_APP_KEY }}
+          MERITZ_APP_SECRET: ${{ secrets.MERITZ_APP_SECRET }}
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           NOTION_DB_ID: ${{ secrets.NOTION_DB_ID }}
           NOTION_LOG_DB_ID: ${{ secrets.NOTION_LOG_DB_ID }}
