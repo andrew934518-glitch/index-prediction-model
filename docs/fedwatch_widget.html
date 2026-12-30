@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CME FedWatch · FOMC 금리 전망</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #191919;
+    --card: #202020;
+    --border: #2e2e2e;
+    --text: #e5e7eb;
+    --muted: #9ca3af;
+    --cyan: #38bdf8;
+    --amber: #f59e0b;
+    --green: #10b981;
+    --red: #f43f5e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, sans-serif;
+    padding: 8px 10px 10px 10px;
+    font-size: 13px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px 12px 16px;
+  }
+  .header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .title {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #f3f4f6;
+  }
+  .tabs {
+    display: inline-flex;
+    background: #171717;
+    border: 1px solid #303030;
+    border-radius: 6px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .tab-btn {
+    background: transparent;
+    color: var(--muted);
+    border: none;
+    border-radius: 4px;
+    padding: 3px 9px;
+    font-size: 11.5px;
+    cursor: pointer;
+    font-weight: 500;
+  }
+  .tab-btn.active {
+    background: #2c2c2c;
+    color: #ffffff;
+  }
+  .summary-stat {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--cyan);
+  }
+  .subbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .meeting-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .pill {
+    background: #171717;
+    color: var(--muted);
+    border: 1px solid #303030;
+    border-radius: 5px;
+    padding: 3px 8px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .pill.active {
+    background: rgba(56, 189, 248, 0.14);
+    border-color: var(--cyan);
+    color: var(--cyan);
+    font-weight: 600;
+  }
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .kpi {
+    background: #181818;
+    border: 1px solid #2b2b2b;
+    border-radius: 7px;
+    padding: 8px 10px;
+  }
+  .kpi-label {
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 3px;
+  }
+  .kpi-val {
+    font-size: 14px;
+    font-weight: 700;
+    color: #f9fafb;
+  }
+  .kpi-sub {
+    font-size: 10.5px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .chart-box {
+    position: relative;
+    height: 215px;
+    width: 100%;
+  }
+  .table-wrap {
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11.5px;
+    text-align: center;
+  }
+  th, td {
+    padding: 6px 7px;
+    border-bottom: 1px solid #2a2a2a;
+    white-space: nowrap;
+  }
+  th {
+    color: var(--muted);
+    font-weight: 600;
+    background: #1a1a1a;
+  }
+  td:first-child, th:first-child {
+    text-align: left;
+    padding-left: 8px;
+  }
+  .sep-badge {
+    display: inline-block;
+    font-size: 9.5px;
+    padding: 1px 4px;
+    border-radius: 3px;
+    background: rgba(245, 158, 11, 0.16);
+    color: var(--amber);
+    margin-left: 4px;
+  }
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid #2a2a2a;
+    font-size: 11px;
+    color: #7c8594;
+  }
+  @media (max-width: 640px) {
+    .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div class="title-wrap">
+        <span class="title">6. CME FedWatch · FOMC 금리 전망 (30D FF 선물 역산)</span>
+        <div class="tabs">
+          <button class="tab-btn active" onclick="switchTab('dist', this)">회의별 확률</button>
+          <button class="tab-btn" onclick="switchTab('matrix', this)">전체 매트릭스</button>
+          <button class="tab-btn" onclick="switchTab('path', this)">내재금리 경로</button>
+        </div>
+      </div>
+      <div class="summary-stat" id="topSummary"></div>
+    </div>
+
+    <div class="kpi-row" id="kpiRow"></div>
+
+    <!-- 탭 1: 회의별 확률 분포 -->
+    <div id="panel-dist" class="panel active">
+      <div class="subbar">
+        <div class="meeting-pills" id="meetingPills"></div>
+        <span id="meetingMeta"></span>
+      </div>
+      <div class="chart-box"><canvas id="distChart"></canvas></div>
+    </div>
+
+    <!-- 탭 2: 전체 회의 확률 매트릭스 -->
+    <div id="panel-matrix" class="panel">
+      <div class="table-wrap"><table id="matrixTable"></table></div>
+    </div>
+
+    <!-- 탭 3: 내재 기준금리(상단) 경로 -->
+    <div id="panel-path" class="panel">
+      <div class="chart-box"><canvas id="pathChart"></canvas></div>
+    </div>
+
+    <div class="footer">
+      <span>데이터: Yahoo Finance ZQ 선물 + FRED(DFEDTARL/U·EFFR) · 2027-10-27 전략회의(금리결정 없음) 및 12월 미개최 반영</span>
+      <span id="updatedAt"></span>
+    </div>
+  </div>
+
+<script>
+const DATA = {"updated_kst": "2026-12-30 10:43 KST", "asof_date": "2026-12-29", "current_lower": 4.0, "current_upper": 4.25, "effr": 4.08, "week_ago_upper": 4.25, "current_meetings": [{"date": "2027-01-27", "label": "27.01.27", "sep": false, "source_ticker": "ZQG27.CBT", "step_bp": 27.0, "implied_upper": 4.52, "implied_mid": 4.39, "mode_bps": 425, "mode_range": "4.25–4.50%", "mode_prob": 92.0, "probs": {"425": 92.0, "450": 8.0}}, {"date": "2027-03-17", "label": "27.03.17", "sep": true, "source_ticker": "ZQH27.CBT", "step_bp": 19.9, "implied_upper": 4.72, "implied_mid": 4.59, "mode_bps": 450, "mode_range": "4.50–4.75%", "mode_prob": 75.0, "probs": {"425": 18.7, "450": 75.0, "475": 6.4}}, {"date": "2027-04-28", "label": "27.04.28", "sep": false, "source_ticker": "ZQK27.CBT", "step_bp": 8.1, "implied_upper": 4.8, "implied_mid": 4.67, "mode_bps": 450, "mode_range": "4.50–4.75%", "mode_prob": 56.8, "probs": {"425": 12.6, "450": 56.8, "475": 28.5, "500": 2.1}}, {"date": "2027-06-09", "label": "27.06.09", "sep": true, "source_ticker": "ZQM27.CBT", "step_bp": 9.3, "implied_upper": 4.89, "implied_mid": 4.77, "mode_bps": 450, "mode_range": "4.50–4.75%", "mode_prob": 40.4, "probs": {"425": 7.9, "450": 40.4, "475": 39.0, "500": 11.9, "525": 0.8}}, {"date": "2027-07-28", "label": "27.07.28", "sep": false, "source_ticker": "ZQQ27.CBT", "step_bp": 3.2, "implied_upper": 4.92, "implied_mid": 4.8, "mode_bps": 475, "mode_range": "4.75–5.00%", "mode_prob": 39.2, "probs": {"425": 6.9, "450": 36.2, "475": 39.2, "500": 15.4, "525": 2.2, "550": 0.1}}, {"date": "2027-09-15", "label": "27.09.15", "sep": true, "source_ticker": "ZQV27.CBT", "step_bp": 0.0, "implied_upper": 4.92, "implied_mid": 4.8, "mode_bps": 475, "mode_range": "4.75–5.00%", "mode_prob": 39.2, "probs": {"425": 6.9, "450": 36.2, "475": 39.2, "500": 15.4, "525": 2.2, "550": 0.1}}, {"date": "2027-11-17", "label": "27.11.17", "sep": true, "source_ticker": "ZQZ27.CBT", "step_bp": -5.5, "implied_upper": 4.87, "implied_mid": 4.74, "mode_bps": 450, "mode_range": "4.50–4.75%", "mode_prob": 36.9, "probs": {"400": 1.5, "425": 13.4, "450": 36.9, "475": 34.0, "500": 12.5, "525": 1.7, "550": 0.1}}, {"date": "2028-01-26", "label": "28.01.26", "sep": false, "source_ticker": "ZQG28.CBT", "step_bp": -4.5, "implied_upper": 4.82, "implied_mid": 4.7, "mode_bps": 450, "mode_range": "4.50–4.75%", "mode_prob": 36.3, "probs": {"375": 0.3, "400": 3.7, "425": 17.6, "450": 36.3, "475": 30.1, "500": 10.5, "525": 1.4, "550": 0.1}}], "week_ago_map": {"2027-01-27": {"date": "2027-01-27", "label": "27.01.27", "sep": false, "source_ticker": "ZQG27.CBT", "step_bp": 27.0, "implied_upper": 4.52, "implied_mid": 4.39, "mode_bps": 425, "mode_range": "4.25–4.50%", "mode_prob": 92.0, "probs": {"425": 92.0, "450": 8.0}}, "2027-03-17": {"date": "2027-03-17", "label": "27.03.17", "sep": true, "source_ticker": "ZQH27.CBT", "step_bp": 18.8, "implied_upper": 4.71, "implied_mid": 4.58, "mode_bps": 450, "mode_range": "4.50–4.75%", "mode_prob": 71.2, "probs": {"425": 22.7, "450": 71.2, "475": 6.0}}, "2027-04-28": {"date": "2027-04-28", "label": "27.04.28", "sep": false, "source_ticker": "ZQK27.CBT", "step_bp": 7.7, "implied_upper": 4.78, "implied_mid": 4.66, "mode_bps": 450, "mode_range": "4.50–4.75%", "mode_prob": 56.3, "probs": {"425": 15.8, "450": 56.3, "475": 26.1, "500": 1.8}}, "2027-06-09": {"date": "2027-06-09", "label": "27.06.09", "sep": true, "source_ticker": "ZQM27.CBT", "step_bp": 10.0, "implied_upper": 4.88, "implied_mid": 4.76, "mode_bps": 450, "mode_range": "4.50–4.75%", "mode_prob": 40.1, "probs": {"425": 9.5, "450": 40.1, "475": 38.2, "500": 11.5, "525": 0.7}}, "2027-07-28": {"date": "2027-07-28", "label": "27.07.28", "sep": false, "source_ticker": "ZQQ27.CBT", "step_bp": 3.0, "implied_upper": 4.92, "implied_mid": 4.79, "mode_bps": 475, "mode_range": "4.75–5.00%", "mode_prob": 38.4, "probs": {"425": 8.3, "450": 36.4, "475": 38.4, "500": 14.7, "525": 2.0, "550": 0.1}}, "2027-09-15": {"date": "2027-09-15", "label": "27.09.15", "sep": true, "source_ticker": "ZQV27.CBT", "step_bp": 0.5, "implied_upper": 4.92, "implied_mid": 4.79, "mode_bps": 475, "mode_range": "4.75–5.00%", "mode_prob": 38.4, "probs": {"425": 8.2, "450": 35.9, "475": 38.4, "500": 15.2, "525": 2.3, "550": 0.1}}, "2027-11-17": {"date": "2027-11-17", "label": "27.11.17", "sep": true, "source_ticker": "ZQZ27.CBT", "step_bp": -5.0, "implied_upper": 4.87, "implied_mid": 4.74, "mode_bps": 450, "mode_range": "4.50–4.75%", "mode_prob": 36.4, "probs": {"400": 1.6, "425": 13.7, "450": 36.4, "475": 33.7, "500": 12.6, "525": 1.9, "550": 0.1}}, "2028-01-26": {"date": "2028-01-26", "label": "28.01.26", "sep": false, "source_ticker": "ZQG28.CBT", "step_bp": -6.5, "implied_upper": 4.8, "implied_mid": 4.68, "mode_bps": 450, "mode_range": "4.50–4.75%", "mode_prob": 35.7, "probs": {"375": 0.4, "400": 4.8, "425": 19.6, "450": 35.7, "475": 28.2, "500": 9.8, "525": 1.4, "550": 0.1}}}};
+let selectedIdx = 0;
+let distChart = null;
+let pathChart = null;
+
+function fmtRange(bps) {
+  const lo = (bps / 100).toFixed(2);
+  const hi = ((bps + 25) / 100).toFixed(2);
+  return lo + '–' + hi + '%';
+}
+
+function switchTab(tab, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + tab).classList.add('active');
+  if (tab === 'path' && !pathChart) renderPathChart();
+}
+
+function renderHeaderAndKpis() {
+  const cur = DATA.current_meetings;
+  const first = cur[0];
+  const last2027 = cur.filter(m => m.date.startsWith('2027')).slice(-1)[0] || cur[cur.length - 1];
+  const curUpper = DATA.current_upper;
+  const curLower = DATA.current_lower;
+
+  const actionTag = first.mode_bps > Math.round(curLower * 100)
+    ? '인상'
+    : (first.mode_bps < Math.round(curLower * 100) ? '인하' : '동결');
+
+  document.getElementById('topSummary').textContent =
+    `${first.label} ${actionTag}(${first.mode_range}) ${first.mode_prob.toFixed(1)}% | 연말 내재 상단 ${last2027.implied_upper.toFixed(2)}%`;
+
+  document.getElementById('updatedAt').textContent =
+    `Updated: ${DATA.updated_kst} (시장종가 ${DATA.asof_date})`;
+
+  const w1 = DATA.week_ago_map[first.date];
+  const w1ModeProb = w1 && w1.probs[String(first.mode_bps)] !== undefined ? w1.probs[String(first.mode_bps)] : null;
+  const probDiff = w1ModeProb !== null ? (first.mode_prob - w1ModeProb) : null;
+  const diffStr = probDiff !== null ? `1주 전 대비 ${probDiff >= 0 ? '+' : ''}${probDiff.toFixed(1)}%p` : '1주 전 데이터 없음';
+
+  const netChangeBp = Math.round((last2027.implied_upper - curUpper) * 100);
+  const netStr = `${netChangeBp >= 0 ? '+' : ''}${netChangeBp}bp (${(netChangeBp / 25).toFixed(1)}회)`;
+
+  document.getElementById('kpiRow').innerHTML = `
+    <div class="kpi">
+      <div class="kpi-label">현재 연준 기준금리</div>
+      <div class="kpi-val">${curLower.toFixed(2)}–${curUpper.toFixed(2)}%</div>
+      <div class="kpi-sub">EFFR ${DATA.effr.toFixed(2)}%</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">차기 FOMC (${first.label})</div>
+      <div class="kpi-val" style="color:${actionTag === '인상' ? '#f59e0b' : (actionTag === '인하' ? '#10b981' : '#38bdf8')}">${actionTag} ${first.mode_prob.toFixed(1)}%</div>
+      <div class="kpi-sub">${diffStr}</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">차기 회의 최빈 구간</div>
+      <div class="kpi-val">${first.mode_range}</div>
+      <div class="kpi-sub">기대 변화 ${first.step_bp >= 0 ? '+' : ''}${first.step_bp}bp</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">연말 내재금리 (${last2027.label})</div>
+      <div class="kpi-val">${last2027.implied_upper.toFixed(2)}% <span style="font-size:11px;color:#9ca3af;font-weight:500;">(상단)</span></div>
+      <div class="kpi-sub">현재 대비 ${netStr}</div>
+    </div>
+  `;
+}
+
+function renderMeetingPills() {
+  const wrap = document.getElementById('meetingPills');
+  wrap.innerHTML = '';
+  DATA.current_meetings.forEach((m, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'pill' + (idx === selectedIdx ? ' active' : '');
+    btn.textContent = m.label + (m.sep ? ' ★' : '');
+    btn.onclick = () => {
+      selectedIdx = idx;
+      renderMeetingPills();
+      renderDistChart();
+    };
+    wrap.appendChild(btn);
+  });
+}
+
+function renderDistChart() {
+  const m = DATA.current_meetings[selectedIdx];
+  const prev = DATA.week_ago_map[m.date] || { probs: {} };
+  document.getElementById('meetingMeta').textContent =
+    `산출 기준 선물: ${m.source_ticker}${m.sep ? ' · 점도표(SEP) 발표' : ''}`;
+
+  const keysSet = new Set([
+    ...Object.keys(m.probs).map(Number),
+    ...Object.keys(prev.probs).map(Number),
+  ]);
+  const sortedKeys = Array.from(keysSet).sort((a, b) => a - b);
+  const labels = sortedKeys.map(fmtRange);
+  const curVals = sortedKeys.map(k => m.probs[String(k)] || 0);
+  const prevVals = sortedKeys.map(k => prev.probs[String(k)] || 0);
+
+  const ctx = document.getElementById('distChart').getContext('2d');
+  if (distChart) distChart.destroy();
+  distChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: '현재 확률 (%)',
+          data: curVals,
+          backgroundColor: 'rgba(56, 189, 248, 0.78)',
+          borderColor: '#38bdf8',
+          borderWidth: 1,
+          borderRadius: 4,
+        },
+        {
+          label: '1주 전 (%)',
+          data: prevVals,
+          backgroundColor: 'rgba(245, 158, 11, 0.35)',
+          borderColor: '#f59e0b',
+          borderWidth: 1,
+          borderRadius: 4,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          labels: { color: '#9ca3af', boxWidth: 11, font: { size: 11 } }
+        },
+        tooltip: {
+          callbacks: {
+            label: (c) => `${c.dataset.label}: ${c.parsed.y.toFixed(1)}%`
+          }
+        }
+      },
+      scales: {
+        x: {
+          ticks: { color: '#cbd5e1', font: { size: 11 } },
+          grid: { display: false }
+        },
+        y: {
+          min: 0,
+          max: 100,
+          ticks: { color: '#9ca3af', font: { size: 11 }, callback: v => v + '%' },
+          grid: { color: 'rgba(255,255,255,0.06)' }
+        }
+      }
+    }
+  });
+}
+
+function renderMatrixTable() {
+  const allBps = new Set();
+  DATA.current_meetings.forEach(m => {
+    Object.entries(m.probs).forEach(([k, v]) => {
+      if (v >= 0.5) allBps.add(Number(k));
+    });
+  });
+  const cols = Array.from(allBps).sort((a, b) => a - b);
+
+  let html = '<thead><tr><th>FOMC 회의일</th>';
+  cols.forEach(c => { html += `<th>${fmtRange(c)}</th>`; });
+  html += '<th>내재 상단</th></tr></thead><tbody>';
+
+  DATA.current_meetings.forEach(m => {
+    html += `<tr><td>${m.date}${m.sep ? '<span class="sep-badge">SEP</span>' : ''}</td>`;
+    cols.forEach(c => {
+      const v = m.probs[String(c)] || 0;
+      const isMode = c === m.mode_bps;
+      const alpha = Math.min(0.45, v / 180);
+      const bg = v > 0 ? `rgba(56, 189, 248, ${alpha.toFixed(2)})` : 'transparent';
+      const weight = isMode ? '700' : '400';
+      const color = isMode ? '#ffffff' : (v >= 10 ? '#e5e7eb' : '#6b7280');
+      html += `<td style="background:${bg};font-weight:${weight};color:${color}">${v >= 0.1 ? v.toFixed(1) + '%' : '–'}</td>`;
+    });
+    html += `<td style="color:#f59e0b;font-weight:600;">${m.implied_upper.toFixed(2)}%</td></tr>`;
+  });
+  html += '</tbody>';
+  document.getElementById('matrixTable').innerHTML = html;
+}
+
+function renderPathChart() {
+  const cur = DATA.current_meetings;
+  const labels = ['현재', ...cur.map(m => m.label)];
+  const curPath = [DATA.current_upper, ...cur.map(m => m.implied_upper)];
+  const w1Path = [
+    DATA.week_ago_upper,
+    ...cur.map(m => DATA.week_ago_map[m.date] ? DATA.week_ago_map[m.date].implied_upper : null),
+  ];
+
+  const ctx = document.getElementById('pathChart').getContext('2d');
+  pathChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: '현재 시장 내재금리 (상단, %)',
+          data: curPath,
+          borderColor: '#38bdf8',
+          backgroundColor: 'rgba(56, 189, 248, 0.12)',
+          borderWidth: 2,
+          pointRadius: 3.5,
+          tension: 0.15,
+          fill: true,
+        },
+        {
+          label: '1주 전 내재금리 (상단, %)',
+          data: w1Path,
+          borderColor: '#f59e0b',
+          borderDash: [5, 4],
+          borderWidth: 1.6,
+          pointRadius: 2.5,
+          tension: 0.15,
+          fill: false,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { color: '#9ca3af', boxWidth: 12, font: { size: 11 } } }
+      },
+      scales: {
+        x: {
+          ticks: { color: '#cbd5e1', font: { size: 11 } },
+          grid: { color: 'rgba(255,255,255,0.04)' }
+        },
+        y: {
+          ticks: { color: '#9ca3af', font: { size: 11 }, callback: v => v.toFixed(2) + '%' },
+          grid: { color: 'rgba(255,255,255,0.06)' }
+        }
+      }
+    }
+  });
+}
+
+renderHeaderAndKpis();
+renderMeetingPills();
+renderDistChart();
+renderMatrixTable();
+</script>
+</body>
+</html>
