@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>미국 핵심 거시·물가·고용 트래커</title>
+<style>
+  :root {
+    --bg: #191919;
+    --card: #202020;
+    --border: #2e2e2e;
+    --text: #e5e7eb;
+    --muted: #9ca3af;
+    --cyan: #38bdf8;
+    --amber: #f59e0b;
+    --green: #10b981;
+    --red: #f87171;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, sans-serif;
+    padding: 8px 10px 10px 10px;
+    font-size: 12.5px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px 12px 16px;
+  }
+  .header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .title {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #f3f4f6;
+  }
+  .tabs {
+    display: inline-flex;
+    background: #171717;
+    border: 1px solid #303030;
+    border-radius: 6px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .tab-btn {
+    background: transparent;
+    color: var(--muted);
+    border: none;
+    border-radius: 4px;
+    padding: 3px 9px;
+    font-size: 11px;
+    cursor: pointer;
+    font-weight: 500;
+  }
+  .tab-btn.active {
+    background: #2c2c2c;
+    color: #ffffff;
+  }
+  .meta-right {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .upcoming-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    background: #181818;
+    border: 1px solid #2b2b2b;
+    border-radius: 7px;
+    padding: 7px 10px;
+    margin-bottom: 10px;
+    font-size: 11px;
+  }
+  .up-label {
+    color: var(--amber);
+    font-weight: 600;
+    margin-right: 4px;
+  }
+  .up-chip {
+    background: #222222;
+    border: 1px solid #323232;
+    border-radius: 5px;
+    padding: 2px 7px;
+    color: #d1d5db;
+  }
+  .up-chip b { color: #f9fafb; }
+  .table-wrap {
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  thead th {
+    color: #8b949e;
+    font-weight: 600;
+    font-size: 11px;
+    text-align: right;
+    padding: 7px 8px;
+    border-bottom: 1px solid #2f2f2f;
+    white-space: nowrap;
+  }
+  thead th:nth-child(1) { text-align: left; padding-left: 4px; }
+  thead th:nth-child(2), thead th:nth-child(3) { text-align: center; }
+  tbody td {
+    padding: 9px 8px;
+    border-bottom: 1px solid #292929;
+    text-align: right;
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody td:nth-child(1) { text-align: left; padding-left: 4px; }
+  tbody td:nth-child(2), tbody td:nth-child(3) { text-align: center; }
+  .ind-name {
+    font-weight: 600;
+    color: #f3f4f6;
+  }
+  .ind-code {
+    font-size: 10.5px;
+    color: #6b7280;
+    margin-left: 5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .cat-pill {
+    display: inline-block;
+    background: #27272a;
+    border: 1px solid #38383d;
+    color: #d4d4d8;
+    font-size: 10.5px;
+    padding: 2px 7px;
+    border-radius: 999px;
+  }
+  .muted { color: #9ca3af; }
+  .latest { font-weight: 700; color: #ffffff; }
+  .fcst { color: #cbd5e1; }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 5px;
+    min-width: 72px;
+    text-align: center;
+  }
+  .badge.up {
+    background: rgba(248, 113, 113, 0.16);
+    color: #fca5a5;
+    border: 1px solid rgba(248, 113, 113, 0.30);
+  }
+  .badge.down {
+    background: rgba(56, 189, 248, 0.15);
+    color: #7dd3fc;
+    border: 1px solid rgba(56, 189, 248, 0.28);
+  }
+  .badge.inline {
+    background: rgba(16, 185, 129, 0.15);
+    color: #6ee7b7;
+    border: 1px solid rgba(16, 185, 129, 0.28);
+  }
+  .badge.flat {
+    background: #242424;
+    color: #71717a;
+  }
+  .basis {
+    display: block;
+    font-size: 9.5px;
+    color: #6b7280;
+    margin-top: 2px;
+  }
+  .next-col {
+    font-size: 11px;
+    color: #9ca3af;
+  }
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid #2a2a2a;
+    font-size: 10.5px;
+    color: #7c8594;
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div class="title-wrap">
+        <span class="title">미국 핵심 거시 · 물가 · 고용 트래커 (FRED + 시장 컨센서스)</span>
+        <div class="tabs">
+          <button class="tab-btn active" onclick="filterRows('all', this)">전체 (11)</button>
+          <button class="tab-btn" onclick="filterRows('inflation', this)">물가</button>
+          <button class="tab-btn" onclick="filterRows('labor', this)">고용·임금</button>
+          <button class="tab-btn" onclick="filterRows('growth', this)">소비·경기·성장</button>
+        </div>
+      </div>
+      <div class="meta-right" id="updatedAt"></div>
+    </div>
+
+    <div class="upcoming-bar" id="upcomingBar"></div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>지표명</th>
+            <th>구분</th>
+            <th>기준월 / 발표</th>
+            <th>이전치</th>
+            <th>컨센서스</th>
+            <th>최신치</th>
+            <th>서프라이즈</th>
+            <th>다음 발표 (예상)</th>
+          </tr>
+        </thead>
+        <tbody id="trackerBody"></tbody>
+      </table>
+    </div>
+
+    <div class="footer">
+      <span id="sourceStatus"></span>
+      <span>▲ 상회(예상·전기보다 높음) · ▼ 하회 · ● 예상 부합</span>
+    </div>
+  </div>
+
+<script>
+const DATA = {"updated_kst": "2026-12-30 13:32 KST", "fred_status": "FRED 0/8 (CSV)", "tv_status": "컨센서스 연동 OK", "upcoming": [{"ts": "2026-12-31T22:30:00+09:00", "date_short": "12.31 22:30", "name": "신규 실업수당 청구 (주간)", "forecast": "190K"}, {"ts": "2027-01-06T00:00:00+09:00", "date_short": "01.06 00:00", "name": "ISM 제조업 PMI", "forecast": "55.1"}, {"ts": "2027-01-08T00:00:00+09:00", "date_short": "01.08 00:00", "name": "ISM 서비스업 PMI", "forecast": "55.2"}, {"ts": "2027-01-08T22:30:00+09:00", "date_short": "01.08 22:30", "name": "비농업고용 (NFP)", "forecast": "+67K"}], "rows": [{"key": "core_pce_mom", "name": "미국 Core PCE (MoM)", "code": "PCEPILFE", "category": "물가", "cat_group": "inflation", "period": "Nov. 2026 (12-23)", "previous": "+0.30%", "forecast": "+0.20%", "latest": "+0.20%", "badge_cls": "inline", "badge_txt": "● 부합", "diff_basis": "vs 예상", "next_release": "01.28", "source": "TV"}, {"key": "core_pce_yoy", "name": "미국 Core PCE (YoY)", "code": "PCEPILFE", "category": "물가", "cat_group": "inflation", "period": "Nov. 2026 (12-23)", "previous": "3.30%", "forecast": "3.40%", "latest": "3.40%", "badge_cls": "inline", "badge_txt": "● 부합", "diff_basis": "vs 예상", "next_release": "01.28", "source": "TV"}, {"key": "core_cpi_yoy", "name": "미국 Core CPI (YoY)", "code": "CPILFESL", "category": "물가", "cat_group": "inflation", "period": "Nov. 2026 (12-10)", "previous": "2.60%", "forecast": "2.90%", "latest": "2.90%", "badge_cls": "inline", "badge_txt": "● 부합", "diff_basis": "vs 예상", "next_release": "01.13", "source": "TV"}, {"key": "nfp", "name": "미국 비농업고용 (NFP)", "code": "PAYEMS", "category": "고용", "cat_group": "labor", "period": "Nov. 2026 (12-04)", "previous": "+144K", "forecast": "+90K", "latest": "-6K", "badge_cls": "down", "badge_txt": "▼ -96K", "diff_basis": "vs 예상", "next_release": "01.08 (예상 +67K)", "source": "TV"}, {"key": "unrate", "name": "미국 실업률 (Unemployment)", "code": "UNRATE", "category": "고용", "cat_group": "labor", "period": "Nov. 2026 (12-04)", "previous": "4.1%", "forecast": "4.1%", "latest": "4.0%", "badge_cls": "down", "badge_txt": "▼ -0.1%p", "diff_basis": "vs 예상", "next_release": "01.08 (예상 4.1%)", "source": "TV"}, {"key": "icsa", "name": "신규 실업수당 청구 (주간)", "code": "ICSA", "category": "고용", "cat_group": "labor", "period": "w/o Dec. 14, 2026 (12-23)", "previous": "181K", "forecast": "190K", "latest": "181K", "badge_cls": "down", "badge_txt": "▼ -9K", "diff_basis": "vs 예상", "next_release": "12.31 (예상 190K)", "source": "TV"}, {"key": "ahe_yoy", "name": "시간당 평균임금 (YoY)", "code": "CES0500000003", "category": "임금", "cat_group": "labor", "period": "Nov. 2026 (12-04)", "previous": "3.20%", "forecast": "3.00%", "latest": "3.00%", "badge_cls": "inline", "badge_txt": "● 부합", "diff_basis": "vs 예상", "next_release": "01.08 (예상 3.10%)", "source": "TV"}, {"key": "retail_mom", "name": "미국 소매판매 (MoM)", "code": "RSXFS", "category": "소비", "cat_group": "growth", "period": "Nov. 2026 (12-16)", "previous": "+0.30%", "forecast": "0.00%", "latest": "0.00%", "badge_cls": "inline", "badge_txt": "● 부합", "diff_basis": "vs 예상", "next_release": "01.15", "source": "TV"}, {"key": "ism_mfg", "name": "ISM 제조업 PMI", "code": "ISM-MFG", "category": "경기", "cat_group": "growth", "period": "Nov. 2026 (12-02)", "previous": "55.5", "forecast": "55.0", "latest": "55.4", "badge_cls": "up", "badge_txt": "▲ +0.4pt", "diff_basis": "vs 예상", "next_release": "01.06 (예상 55.1)", "source": "TV"}, {"key": "ism_svc", "name": "ISM 서비스업 PMI", "code": "ISM-SVC", "category": "경기", "cat_group": "growth", "period": "Nov. 2026 (12-04)", "previous": "54.5", "forecast": "54.5", "latest": "55.8", "badge_cls": "up", "badge_txt": "▲ +1.3pt", "diff_basis": "vs 예상", "next_release": "01.08 (예상 55.2)", "source": "TV"}, {"key": "gdpnow", "name": "애틀랜타 연은 GDPNow", "code": "GDPNOW", "category": "성장", "cat_group": "growth", "period": "–", "previous": "–", "forecast": "모델추정", "latest": "–", "badge_cls": "flat", "badge_txt": "–", "diff_basis": "", "next_release": "–", "source": "대기"}]};
+let currentGroup = 'all';
+
+function renderTop() {
+  document.getElementById('updatedAt').textContent = `Updated: ${DATA.updated_kst}`;
+  document.getElementById('sourceStatus').textContent =
+    `소스: ${DATA.fred_status} · ${DATA.tv_status}`;
+
+  const bar = document.getElementById('upcomingBar');
+  if (!DATA.upcoming || DATA.upcoming.length === 0) {
+    bar.innerHTML = `<span class="up-label">예정 발표</span><span class="muted">현재 조회된 향후 주요 일정이 없습니다 (FRED 확정치 정상 표시)</span>`;
+    return;
+  }
+  let html = `<span class="up-label">다가오는 발표 (KST)</span>`;
+  DATA.upcoming.forEach(u => {
+    html += `<span class="up-chip">${u.date_short} <b>${u.name}</b> · 예상 ${u.forecast}</span>`;
+  });
+  bar.innerHTML = html;
+}
+
+function renderTable() {
+  const tbody = document.getElementById('trackerBody');
+  const filtered = currentGroup === 'all'
+    ? DATA.rows
+    : DATA.rows.filter(r => r.cat_group === currentGroup);
+
+  tbody.innerHTML = filtered.map(r => `
+    <tr>
+      <td>
+        <span class="ind-name">${r.name}</span>
+        <span class="ind-code">${r.code}</span>
+      </td>
+      <td><span class="cat-pill">${r.category}</span></td>
+      <td class="muted">${r.period}</td>
+      <td class="muted">${r.previous}</td>
+      <td class="fcst">${r.forecast}</td>
+      <td class="latest">${r.latest}</td>
+      <td>
+        <span class="badge ${r.badge_cls}">${r.badge_txt}</span>
+        ${r.diff_basis ? `<span class="basis">${r.diff_basis}</span>` : ''}
+      </td>
+      <td class="next-col">${r.next_release}</td>
+    </tr>
+  `).join('');
+}
+
+function filterRows(group, btn) {
+  currentGroup = group;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderTable();
+}
+
+renderTop();
+renderTable();
+</script>
+</body>
+</html>
