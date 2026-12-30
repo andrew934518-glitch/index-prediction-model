@@ -63,15 +63,12 @@ jobs:
               raise SystemExit(1)
           print("[PASS] GitHub Actions 해외 서버에서 메리츠 Open API 정상 연결 확인!")
           EOF
-      - name: 2. Check Overseas Balance API Catalog Names (Public Spec Only)
-        continue-on-error: true
+      - name: 2. Inspect Public Spec for Overseas Balance APIs
         env:
           MERITZ_READ_ONLY: "1"
         run: |
           pip install -q git+https://github.com/meritz-securities/open-api-studio
-          echo "=== 잔고 관련 API ==="
-          meritz api list -q 잔고
-          echo "=== 해외주식 관련 API ==="
-          meritz api list -q 해외
-          echo "=== 예수금 관련 API ==="
-          meritz api list -q 예수금
+          for api in ovs_holdings ovs_currencies deposit ovs_market_fx_prices; do
+            echo "================ $api ================"
+            meritz api show "$api"
+          done
