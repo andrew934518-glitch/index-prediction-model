@@ -3,101 +3,224 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Quant Portfolio v1.0 — TAA v2.2 + Macro v1.1 월간 통합 주문 대시보드</title>
+<title>Quant Portfolio v1.1 — 한투 ISA 80% + 메리츠 Super365 20% 통합 대시보드</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
-    background: #191919;
-    color: #e6e6e6;
+    background: #191919; color: #e6e6e6;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif;
-    padding: 3px;
-    overflow-x: hidden;
-    scrollbar-width: thin;
-    scrollbar-color: #2e2e2e #191919;
+    padding: 4px; overflow-x: hidden;
+    scrollbar-width: thin; scrollbar-color: #2e2e2e #191919;
   }
   ::-webkit-scrollbar { width: 5px; height: 5px; }
   ::-webkit-scrollbar-track { background: #191919; }
   ::-webkit-scrollbar-thumb { background: #2e2e2e; border-radius: 3px; }
-  .card { background: #202020; border: 1px solid #2e2e2e; border-radius: 10px; padding: 8px 10px; }
+  .card { width: 100%; background: #202020; border: 1px solid #2e2e2e; border-radius: 10px; padding: 9px 11px; }
   .head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; margin-bottom: 5px; }
-  .head h2 { font-size: 13px; font-weight: 700; color: #f3f3f3; }
-  .meta { font-size: 10px; color: #8b949e; }
-  .top-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .head h2 { font-size: 13.5px; font-weight: 700; color: #f3f3f3; }
+  .meta { font-size: 9.8px; color: #8b949e; }
+  .top-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 7px; }
   .diag-bar { display: flex; flex-wrap: wrap; gap: 5px; }
-  .pill { font-size: 9.5px; padding: 2px 7px; border-radius: 5px; background: #191919; border: 1px solid #2e2e2e; color: #c9d1d9; }
+  .pill { font-size: 9.4px; padding: 2px 7px; border-radius: 5px; background: #191919; border: 1px solid #2e2e2e; color: #c9d1d9; }
   .pill.ok { border-color: #244a34; background: #16261d; color: #3fb950; font-weight: 600; }
   .pill.cyan { border-color: #1f4d57; background: #14272c; color: #39c5cf; font-weight: 600; }
+  .pill.pur { border-color: #49326b; background: #231932; color: #bc8cff; font-weight: 600; }
   .pill.warn { border-color: #4c3f1d; background: #262115; color: #e3b341; font-weight: 600; }
   .pill.danger { border-color: #5a2626; background: #2b1818; color: #ff7b72; font-weight: 600; }
   .tabs { display: inline-flex; gap: 4px; background: #161616; padding: 2px; border-radius: 6px; border: 1px solid #2e2e2e; }
   .tab-btn {
     border: none; background: transparent; color: #8b949e; font-size: 10px; font-weight: 700;
-    padding: 3px 9px; border-radius: 4px; cursor: pointer; transition: 0.15s;
+    padding: 4px 10px; border-radius: 4px; cursor: pointer; transition: 0.15s; white-space: nowrap;
   }
   .tab-btn.active { background: #16261d; color: #3fb950; }
+  .tab-btn.bt.active { background: #1f354d; color: #58a6ff; }
   .tab-btn:hover:not(.active) { color: #e6e6e6; }
   .tab-pane { display: none; }
   .tab-pane.active { display: block; }
-  .section-title { font-size: 11px; font-weight: 700; color: #c9d1d9; margin: 6px 0 3px; }
-  .grid-order { display: grid; grid-template-columns: 0.92fr 1.08fr; gap: 8px; }
+  .calc-box { background: #181d24; border: 1px solid #283c52; border-radius: 8px; padding: 8px 10px; margin-bottom: 7px; }
+  .calc-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .calc-title { font-size: 10.8px; font-weight: 700; color: #79c0ff; }
+  .mode-btns { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+  .m-btn {
+    background: #141920; color: #8b949e; border: 1px solid #303b48; border-radius: 4px;
+    padding: 2.5px 7px; font-size: 9.4px; font-weight: 600; cursor: pointer;
+  }
+  .m-btn.active { background: #1f354d; color: #79c0ff; border-color: #3b6ea5; }
+  .inputs-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin-bottom: 7px; }
+  .inp-grp label { display: block; font-size: 9.2px; color: #8b949e; margin-bottom: 2px; }
+  .inp-grp input {
+    width: 100%; background: #12151a; border: 1px solid #323c4a; border-radius: 5px;
+    color: #f3f3f3; font-size: 11px; font-weight: 700; padding: 4px 7px; font-variant-numeric: tabular-nums;
+  }
+  .inp-grp input:focus { outline: none; border-color: #58a6ff; }
+  .status-bar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+  .kpi { background: #14181f; border: 1px solid #28303b; border-radius: 6px; padding: 5px 8px; }
+  .kpi-lbl { font-size: 9px; color: #8b949e; margin-bottom: 1px; }
+  .kpi-val { font-size: 12.2px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .kpi-sub { font-size: 8.8px; color: #8b949e; margin-top: 1px; }
+  .section-title { font-size: 10.8px; font-weight: 700; color: #c9d1d9; margin: 7px 0 4px; }
+  .grid-live { display: grid; grid-template-columns: 0.78fr 1.22fr; gap: 8px; }
   .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .panel { background: #191919; border: 1px solid #2c2c2c; border-radius: 8px; padding: 6px 8px; }
-  .ctrl-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
-  .mode-group { display: inline-flex; gap: 3px; background: #141414; padding: 2px; border-radius: 5px; border: 1px solid #2e2e2e; }
-  .mode-btn {
-    border: none; background: transparent; color: #8b949e; font-size: 9.5px; font-weight: 700;
-    padding: 2px 7px; border-radius: 4px; cursor: pointer;
-  }
-  .mode-btn.active { background: #16261d; color: #3fb950; }
-  .cap-box { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; color: #8b949e; }
-  .cap-input {
-    width: 82px; background: #141414; border: 1px solid #363636; border-radius: 4px;
-    color: #f3f3f3; font-size: 10.5px; font-weight: 700; padding: 2px 5px; text-align: right;
-    font-family: ui-monospace, Menlo, monospace;
-  }
-  .w-row { display: flex; align-items: center; gap: 6px; margin: 3.5px 0; font-size: 10.5px; }
-  .w-name { width: 145px; color: #c9d1d9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .panel { background: #191919; border: 1px solid #2c2c2c; border-radius: 8px; padding: 7px 9px; }
+  .w-row { display: flex; align-items: center; gap: 6px; margin: 3.5px 0; font-size: 10px; }
+  .w-name { width: 150px; color: #c9d1d9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .w-bar-bg { flex: 1; height: 6px; background: #262626; border-radius: 4px; overflow: hidden; }
   .w-bar { height: 100%; background: #3fb950; border-radius: 4px; }
   .w-bar.mac { background: #39c5cf; }
   .w-bar.safe { background: #e3b341; }
+  .w-bar.mf { background: #bc8cff; }
   .w-val { width: 42px; text-align: right; font-family: ui-monospace, Menlo, monospace; font-weight: 700; }
-  table { width: 100%; border-collapse: collapse; font-size: 10px; }
-  th, td { padding: 2px 5px; border-bottom: 1px solid #2a2a2a; text-align: left; font-variant-numeric: tabular-nums; line-height: 1.32; }
-  th { color: #8b949e; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 9.7px; }
+  th, td { padding: 2.8px 5px; border-bottom: 1px solid #272727; text-align: left; font-variant-numeric: tabular-nums; line-height: 1.28; white-space: nowrap; }
+  th { color: #8b949e; font-weight: 600; background: #1a1a1a; padding: 3.3px 5px; }
+  tr.mf-row { background: #1b1726; }
+  tr.champ { background: #16261d; }
   tr.hl { background: #192620; }
   tr.hl2 { background: #152529; }
-  .ok { color: #58a6ff; font-weight: 700; }
+  tr.bench { background: #1d1d1d; }
   .pos { color: #3fb950; font-weight: 700; }
+  .ok { color: #58a6ff; font-weight: 700; }
   .cyan { color: #39c5cf; font-weight: 700; }
+  .pur { color: #bc8cff; font-weight: 700; }
   .warn { color: #e3b341; font-weight: 700; }
   .danger { color: #ff7b72; font-weight: 700; }
-  .muted { color: #6e7681; }
-  .clip { max-width: 190px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #c9d1d9; }
-  .sub-note { margin-top: 4px; font-size: 9.5px; color: #8b949e; line-height: 1.38; }
-  .chart-box { background: #191919; border: 1px solid #2c2c2c; border-radius: 8px; padding: 6px; height: 136px; margin-top: 5px; }
-  @media (max-width: 820px) { .grid-order, .grid-2 { grid-template-columns: 1fr; } }
+  .sub { color: #8b949e; font-size: 8.9px; }
+  .clip { max-width: 210px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #c9d1d9; }
+  .bd { display: inline-block; font-size: 8.2px; padding: 1px 4.5px; border-radius: 3px; font-weight: 700; }
+  .bd-isa { background: #132030; color: #58a6ff; border: 1px solid #1f4266; }
+  .bd-meritz { background: #231932; color: #bc8cff; border: 1px solid #49326b; }
+  .sub-note { margin-top: 5px; font-size: 9.2px; color: #8b949e; line-height: 1.42; }
+  .note-box { margin-top: 6px; font-size: 9.2px; color: #8b949e; line-height: 1.42; background: #181818; border: 1px solid #2b2b2b; border-radius: 6px; padding: 5px 8px; }
+  .chart-box { background: #191919; border: 1px solid #2c2c2c; border-radius: 8px; padding: 7px; height: 195px; }
+  .chart-box.sm { height: 155px; margin-top: 6px; }
+  @media (max-width: 900px) { .inputs-grid, .status-bar, .grid-live, .grid-2 { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 <div class="card">
   <div class="head">
-    <h2>Quant Portfolio v1.0 — TAA v2.2 + Macro v1.1 월간 통합 주문 대시보드 (단일계좌 상쇄 · ±5%p 밴드 · 편도 10bps)</h2>
-    <div class="meta">OOS 검증: 2016-01-05 ~ 2026-12-23 | 기준 종가일: 2026-12-23 | Updated: 2026-12-24 23:58 KST</div>
+    <h2>Quant Portfolio v1.1 — Core 80% (한투 ISA) + DBMF 10% · CTA 10% (메리츠 Super365) 통합 대시보드</h2>
+    <div class="meta">기준 종가일: 2026-12-29 | 실시간 환율: ₩1,334.3/USD | Core 11Y OOS: 2016-01-05 ~ 2026-12-29 | Updated: 2026-12-31 00:50 KST</div>
   </div>
 
   <div class="top-bar">
-    <div class="diag-bar"><span class='pill ok'>선행편향 검증: PASS (60d 절단 · 129개월 100% 일치)</span><span class='pill cyan'>월간 1·2호 상관계수: +0.72</span><span class='pill ok'>상쇄(Netting) 회전율 절감: -76%p/년</span><span class='pill ok'>VIX/VIX3M(5D): 0.864 (콘탱고)</span></div>
+    <div class="diag-bar"><span class='pill ok'>선행편향 검증: PASS (60d 절단 · 1,843일 오차 0.0e+00)</span><span class='pill pur'>MF vs Core 상관계수: +0.02 (1단 이동 1회)</span><span class='pill ok'>코어 상쇄 회전율 절감: -78%p/년</span><span class='pill ok'>VIX/VIX3M(5D): 0.832 (콘탱고)</span></div>
     <div class="tabs">
-      <button class="tab-btn active" onclick="switchTab('tab-live', this)">통합 실전 운용 (합산 비중·주문 계산기)</button>
-      <button class="tab-btn" onclick="switchTab('tab-val', this)">통합 검증 (상쇄 시너지·스트레스·연도별)</button>
+      <button class="tab-btn active" onclick="switchTab('tab-live', this)">1. v1.1 실전 운용 (2계좌 계산기 · 비중 · 봉인로그)</button>
+      <button class="tab-btn bt" onclick="switchTab('tab-val', this)">2. OOS 검증 (2단 밴드 · 상쇄 시너지 · 연도별)</button>
     </div>
   </div>
 
+  <!-- TAB 1: v1.1 실전 운용 -->
   <div id="tab-live" class="tab-pane active">
-    <div class="section-title" style="margin-top:2px;">1. 외표본(OOS) 통합 성과 비교 — 월간 통일 · 단일계좌 상쇄(Netting) vs 단독 전략 · 벤치마크</div>
+    <div class="calc-box">
+      <div class="calc-top">
+        <div class="calc-title">⚡ 2계좌 통합 주문 계산기 (한투 ISA 80% + 메리츠 Super365 20% · 입력값은 본인 브라우저에만 저장)</div>
+        <div class="mode-btns">
+          <button id="btn-mode-tot" class="m-btn active" onclick="setMode('rebalance_total')">모드 A: 합산 총자산 80:20 계좌간 리밸런싱 (기본)</button>
+          <button id="btn-mode-new" class="m-btn" onclick="setMode('new_cash')">모드 B: ISA 유지 + 신규입금으로 메리츠 20% 맞추기</button>
+        </div>
+      </div>
+      <div class="inputs-grid">
+        <div class="inp-grp">
+          <label>한투 ISA 평가금 (원 · Core 80%)</label>
+          <input id="inp-isa" type="number" step="100000" value="17340000" oninput="recalcOrders()" />
+        </div>
+        <div class="inp-grp">
+          <label>메리츠 DBMF 평가금 (원 · 목표 10%)</label>
+          <input id="inp-dbmf" type="number" step="100000" value="2500000" oninput="recalcOrders()" />
+        </div>
+        <div class="inp-grp">
+          <label>메리츠 CTA 평가금 (원 · 목표 10%)</label>
+          <input id="inp-cta" type="number" step="100000" value="2500000" oninput="recalcOrders()" />
+        </div>
+        <div class="inp-grp">
+          <label>적용 USD/KRW 환율 (원)</label>
+          <input id="inp-fx" type="number" step="1" value="1334" oninput="recalcOrders()" />
+        </div>
+      </div>
+      <div class="status-bar">
+        <div class="kpi">
+          <div class="kpi-lbl">통합 목표 총자산 (한투 ISA + 메리츠)</div>
+          <div id="out-total" class="kpi-val ok">-</div>
+          <div id="out-ratio" class="kpi-sub">-</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">1단 밴드 판정 (Core 80% : MF 20% ±5%p)</div>
+          <div id="out-tier1" class="kpi-val pos">-</div>
+          <div id="out-tier1-sub" class="kpi-sub">-</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">메리츠 DBMF (10%) 주문 가이드</div>
+          <div id="out-dbmf-ord" class="kpi-val pur">-</div>
+          <div id="out-dbmf-sub" class="kpi-sub">-</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">메리츠 CTA (10%) 주문 가이드</div>
+          <div id="out-cta-ord" class="kpi-val pur">-</div>
+          <div id="out-cta-sub" class="kpi-sub">-</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-live">
+      <div class="panel">
+        <div style="font-size:10.8px; font-weight:700; margin-bottom:5px;">v1.1 통합 목표 비중 (Core 80% + DBMF 10% + CTA 10%)</div>
+        <div id="weightBars"></div>
+        <div class="sub-note" id="regimeSummary">* <b>현재 2호 Macro 레짐:</b> 변동성(중립·경계) · 신용(신용 안정) · 경기(확장·안정성장) · 인플레/달러(디스인플레)</div>
+      </div>
+
+      <div class="panel" style="overflow-x:auto;">
+        <div style="font-size:10.8px; font-weight:700; margin-bottom:5px;">2계좌 분할 주문표 (계좌 내 목표 vs 통합 80/20 · 환노출 ETF)</div>
+        <table>
+          <thead>
+            <tr>
+              <th>계좌</th><th>티커</th><th>TAA</th><th>Macro</th>
+              <th>계좌내</th><th>통합(v1.1)</th><th>현재가($)</th><th>목표금액(원)</th><th>목표주수</th><th>대응 ETF (6자리 코드)</th>
+            </tr>
+          </thead>
+          <tbody id="order-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="note-box">
+      <b>[v1.1 월말 집행 3원칙]</b>
+      ① <b>1단 밴드(MF 15%~25%)</b> 안이면 한투 ISA ↔ 메리츠 Super365 계좌 간 이동 생략(양도세·환전비용 절감) ·
+      ② <b>메리츠 Super365</b>는 <code>DBMF</code>·<code>CTA</code> 각각 10%씩 유지하며 12월 분배금 입금 시 비중이 낮은 쪽으로 무매도 재투자 ·
+      ③ <b>한투 ISA</b>는 <code>계좌내</code> 목표비중 기준 기존 보유 대비 ±5%p 이탈 종목만 지정가 매매 (CSV: <code>quant_portfolio_orders.csv</code>).
+    </div>
+
+    <div class="section-title">통합 포트폴리오 실전 봉인 로그 (최근 5건 · quant_portfolio_signals_log.csv)</div>
+    <table>
+      <thead>
+        <tr><th>리밸런싱일</th><th>모델</th><th>봉인 목표 비중</th><th>평가일</th><th>모델 수익률</th><th>SPY 수익률</th><th>초과수익</th><th>상태</th></tr>
+      </thead>
+      <tbody><tr><td>2026-12-18</td><td><b>Unified_50_50</b></td><td class='clip' title='SHY:46.2% | GLD:14.4% | SPY:13.2% | TLT:10.6% | XLP:6.3% | IEF:5.6% | UUP:3.8%'>SHY:46.2% | GLD:14.4% | SPY:13.2% | TLT:10.6% | XLP:6.3% | IEF:5.6% | UUP:3.8%</td><td>2026-12-29</td><td>-0.10%</td><td>+0.65%</td><td class='danger'>-0.75%</td><td>진행중(5d)</td></tr></tbody>
+    </table>
+  </div>
+
+  <!-- TAB 2: OOS 검증 · 2단 밴드 백테스트 · 시너지 · 연도별 -->
+  <div id="tab-val" class="tab-pane">
+    <div class="section-title" style="margin-top:1px;">1. Quant Portfolio v1.1 (Core 80% + DBMF 10% + CTA 10%) 2단 계층형 밴드 OOS 검증</div>
+    <div class="grid-2" style="margin-bottom:7px;">
+      <div class="chart-box"><canvas id="eqChartV11"></canvas></div>
+      <div class="chart-box"><canvas id="ddChartV11"></canvas></div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>구간 · 전략 구분</th><th>CAGR</th><th>변동성</th><th>순샤프(10bp)</th><th>스트레스(20bp)</th>
+          <th>MDD (최장기간)</th><th>고통지수(UI)</th><th>칼마</th><th>2022년</th><th>vs Core 상관</th><th>1단 계좌이동</th>
+        </tr>
+      </thead>
+      <tbody><tr class='champ'><td><b>[실측 4.8년] v1.1: Core 80% + DBMF 10% + CTA 10% (2단밴드)</b></td><td>+11.11%</td><td>10.1%</td><td class='ok'>0.86</td><td class='warn'>0.83</td><td class='danger'>-11.6% <span class='sub'>(16.2m)</span></td><td>3.40</td><td>0.96</td><td class='pos'>-6.5%</td><td class='sub'>+0.97</td><td class='ok'>2회</td></tr><tr class='hl2'><td><b>[실측 4.8년] v1.0: Core 100% 동결 기준선</b></td><td>+11.90%</td><td>12.0%</td><td class='ok'>0.82</td><td class='warn'>0.79</td><td class='danger'>-13.0% <span class='sub'>(21.3m)</span></td><td>5.22</td><td>0.92</td><td class='sub'>-10.6%</td><td class='sub'>+1.00</td><td class='ok'>-</td></tr><tr><td><b>[실측 4.8년] MF 단독 (DBMF 50% + CTA 50%)</b></td><td>+6.36%</td><td>12.9%</td><td class='ok'>0.33</td><td class='warn'>0.32</td><td class='danger'>-18.4% <span class='sub'>(18.0m)</span></td><td>7.27</td><td>0.35</td><td class='pos'>+10.3%</td><td class='pos'>+0.02</td><td class='ok'>-</td></tr><tr class='bench'><td><b>[실측 4.8년] SPY 단순보유</b></td><td>+14.03%</td><td>17.4%</td><td class='ok'>0.70</td><td class='warn'>0.70</td><td class='danger'>-22.1% <span class='sub'>(15.5m)</span></td><td>7.26</td><td>0.63</td><td class='pos'>-7.3%</td><td class='sub'>+0.61</td><td class='ok'>-</td></tr><tr class='champ'><td><b>[확장 7.6년] v1.1: Core 80% + MF 20% (DBMF→DBMF+CTA)</b></td><td>+12.91%</td><td>10.2%</td><td class='pos'>1.07</td><td class='pos'>1.04</td><td class='danger'>-11.4% <span class='sub'>(24.8m)</span></td><td>3.37</td><td>1.13</td><td class='pos'>-6.8%</td><td class='sub'>+0.97</td><td class='ok'>1회</td></tr><tr><td><b>[확장 7.6년] 대조군: Core 80% + DBMF 20% 단독</b></td><td>+13.00%</td><td>10.4%</td><td class='pos'>1.06</td><td class='pos'>1.03</td><td class='danger'>-11.0% <span class='sub'>(26.0m)</span></td><td>3.51</td><td>1.18</td><td class='pos'>-7.3%</td><td class='sub'>+0.98</td><td class='ok'>1회</td></tr><tr class='hl2'><td><b>[확장 7.6년] v1.0: Core 100% 동결 기준선</b></td><td>+13.74%</td><td>11.6%</td><td class='pos'>1.04</td><td class='pos'>1.00</td><td class='danger'>-15.1% <span class='sub'>(26.9m)</span></td><td>5.47</td><td>0.91</td><td class='sub'>-13.0%</td><td class='sub'>+1.00</td><td class='ok'>-</td></tr><tr class='bench'><td><b>[확장 7.6년] SPY 단순보유</b></td><td>+15.61%</td><td>19.6%</td><td class='ok'>0.74</td><td class='warn'>0.74</td><td class='danger'>-33.7% <span class='sub'>(23.2m)</span></td><td>7.89</td><td>0.46</td><td class='sub'>-18.2%</td><td class='sub'>+0.59</td><td class='ok'>-</td></tr></tbody>
+    </table>
+
+    <div class="section-title">2. 코어 엔진 장기 외표본(OOS) 성과 비교 (2016-01-05 ~ 2026-12-29 · 월간 통일 · 단일계좌 상쇄)</div>
     <table>
       <thead>
         <tr>
@@ -105,155 +228,278 @@
           <th>MDD 최대기간</th><th>칼마</th><th>월간 승률</th><th>연 변동성</th><th>연 회전율</th>
         </tr>
       </thead>
-      <tbody><tr class='hl'><td><b>통합 Core: TAA 50 + Macro 50 (단일계좌 상쇄)</b></td><td>+11.73%</td><td class='ok'>1.10</td><td>-15.1%</td><td>555일 (26.4m)</td><td>0.78</td><td>64.4%</td><td>10.6%</td><td>186%</td></tr><tr class='hl2'><td><b>통합 Growth: TAA 70 + Macro 30 (단일계좌 상쇄)</b></td><td>+13.47%</td><td class='ok'>1.02</td><td>-17.9%</td><td>565일 (26.9m)</td><td>0.75</td><td>67.4%</td><td>13.3%</td><td>230%</td></tr><tr><td><b>1호 단독: Quant TAA v2.2 (월간 · Ens6)</b></td><td>+14.47%</td><td class='ok'>0.99</td><td>-20.7%</td><td>583일 (27.8m)</td><td>0.70</td><td>65.9%</td><td>14.8%</td><td>286%</td></tr><tr><td><b>2호 단독: Quant Macro v1.1 (월간 · Regime4)</b></td><td>+8.87%</td><td class='pos'>1.12</td><td>-13.4%</td><td>452일 (21.5m)</td><td>0.66</td><td>65.2%</td><td>7.9%</td><td>239%</td></tr><tr><td><b>60/40 (SPY+TLT)</b></td><td>+8.54%</td><td class='warn'>0.79</td><td>-27.6%</td><td>680일 (32.4m)</td><td>0.31</td><td>65.2%</td><td>11.2%</td><td>13%</td></tr><tr><td><b>SPY 단순보유</b></td><td>+14.39%</td><td class='warn'>0.84</td><td>-33.7%</td><td>488일 (23.2m)</td><td>0.43</td><td>69.7%</td><td>17.8%</td><td>0%</td></tr></tbody>
+      <tbody><tr class='hl'><td><b>통합 Core: TAA 50 + Macro 50 (단일계좌 상쇄)</b></td><td>+11.59%</td><td class='ok'>1.09</td><td>-15.1%</td><td>565일 (26.9m)</td><td>0.77</td><td>64.4%</td><td>10.6%</td><td>186%</td></tr><tr class='hl2'><td><b>통합 Growth: TAA 70 + Macro 30 (단일계좌 상쇄)</b></td><td>+13.42%</td><td class='ok'>1.01</td><td>-17.9%</td><td>565일 (26.9m)</td><td>0.75</td><td>66.7%</td><td>13.3%</td><td>229%</td></tr><tr><td><b>1호 단독: Quant TAA v2.2 (월간 · Ens6)</b></td><td>+14.43%</td><td class='ok'>0.98</td><td>-20.7%</td><td>583일 (27.8m)</td><td>0.70</td><td>65.9%</td><td>14.8%</td><td>286%</td></tr><tr><td><b>2호 단독: Quant Macro v1.1 (월간 · Regime4)</b></td><td>+8.61%</td><td class='ok'>1.08</td><td>-13.3%</td><td>451일 (21.5m)</td><td>0.65</td><td>65.9%</td><td>7.9%</td><td>242%</td></tr><tr><td><b>60/40 (SPY+TLT)</b></td><td>+8.52%</td><td class='warn'>0.78</td><td>-27.6%</td><td>680일 (32.4m)</td><td>0.31</td><td>65.2%</td><td>11.2%</td><td>13%</td></tr><tr class='bench'><td><b>SPY 단순보유</b></td><td>+14.40%</td><td class='warn'>0.84</td><td>-33.7%</td><td>488일 (23.2m)</td><td>0.43</td><td>69.7%</td><td>17.8%</td><td>0%</td></tr></tbody>
     </table>
+    <div class="chart-box sm"><canvas id="eqChartCore"></canvas></div>
 
-    <div class="chart-box"><canvas id="eqChart"></canvas></div>
-
-    <div class="grid-order" style="margin-top: 6px;">
+    <div class="grid-2" style="margin-top: 7px;">
       <div class="panel">
-        <div class="ctrl-row">
-          <span style="font-size:11px; font-weight:700;">2. 최종 합산 목표 비중</span>
-          <div class="mode-group">
-            <button id="btn-50" class="mode-btn active" onclick="setSplit('50')">50:50 (균형·권장)</button>
-            <button id="btn-70" class="mode-btn" onclick="setSplit('70')">70:30 (성장)</button>
-          </div>
-        </div>
-        <div id="weightBars"></div>
-        <div class="sub-note" id="regimeSummary">* <b>현재 2호 Macro 레짐:</b> 변동성(중립·경계) · 신용(신용 경색·금리하락) · 경기(확장·안정성장) · 인플레/달러(디스인플레)</div>
-      </div>
-
-      <div class="panel">
-        <div class="ctrl-row">
-          <span style="font-size:11px; font-weight:700;">3. 월말 통합 주문표 &amp; 간편 금액 계산기</span>
-          <label class="cap-box">
-            총 투자금($):
-            <input id="capInput" class="cap-input" type="number" value="10000" min="100" step="500" oninput="renderOrders()" />
-          </label>
-        </div>
-        <table>
-          <thead>
-            <tr><th>티커</th><th>종가($)</th><th>TAA</th><th>Macro</th><th>합산비중</th><th>배정금액($)</th><th>예상주수</th><th>국내 대체 ETF</th></tr>
-          </thead>
-          <tbody id="orderRows"></tbody>
-        </table>
-        <div class="sub-note">* 기존 보유 비중과 합산 비중 차이가 <b>±5%p 미만</b>인 종목은 매매를 생략합니다 (CSV: <code>quant_portfolio_orders.csv</code>).</div>
-      </div>
-    </div>
-
-    <div class="section-title">4. 통합 포트폴리오 실전 봉인 로그 (Unified_50_50 · 최근 4건 · quant_portfolio_signals_log.csv)</div>
-    <table>
-      <thead>
-        <tr><th>리밸런싱일</th><th>모델</th><th>봉인 합산 비중</th><th>평가일</th><th>모델 수익률</th><th>SPY 수익률</th><th>초과수익</th><th>상태</th></tr>
-      </thead>
-      <tbody><tr><td>2026-12-18</td><td>Unified_50_50</td><td class='clip' title='SHY:46.2% | GLD:14.4% | SPY:13.2% | TLT:10.6% | XLP:6.3% | IEF:5.6% | UUP:3.8%'>SHY:46.2% | GLD:14.4% | SPY:13.2% | TLT:10.6% | XLP:6.3% | IEF:5.6% | UUP:3.8%</td><td>2026-12-23</td><td>+0.15%</td><td>+0.40%</td><td class='danger'>-0.26%</td><td>진행중(2d)</td></tr></tbody>
-    </table>
-  </div>
-
-  <div id="tab-val" class="tab-pane">
-    <div class="grid-2" style="margin-top: 2px;">
-      <div class="panel">
-        <div style="font-size:11.5px; font-weight:700; margin-bottom:5px;">A. 단일계좌 상쇄(Netting) 및 1·2호 통합 시너지 진단</div>
+        <div style="font-size:10.8px; font-weight:700; margin-bottom:5px;">3. 통합 시너지 &amp; 단일계좌 상쇄(Netting) 진단</div>
         <table>
           <thead><tr><th>진단 항목</th><th>측정 수치</th><th>해석</th></tr></thead>
-          <tbody><tr><td><b>월간 1호(TAA) vs 2호(Macro) 상관계수</b></td><td class='cyan'>+0.72</td><td>TAA 손실일 조건부 상관계수 +0.58</td></tr><tr><td>단일계좌 상쇄(Netting) 연 회전율 절감</td><td class='pos'>-76%p/년</td><td>분리계좌 262% → 통합상쇄 186%</td></tr><tr><td>통합 50:50 vs TAA 단독 (샤프 / MDD)</td><td class='pos'>+0.11 / +5.6%p</td><td>샤프 0.99→1.10, MDD -20.7%→-15.1%</td></tr><tr><td>MDD 회복기간 변화 (TAA vs 통합 50:50)</td><td class='pos'>+28거래일</td><td>TAA 583일 → 통합 50:50 555일</td></tr><tr><td>이론 켈리 최적 상대 비중 (F*=C⁻¹M)</td><td class='ok'>TAA 24% : Macro 76%</td><td>월간 통일 공분산 기반 이론 배분 참고치</td></tr></tbody>
+          <tbody><tr><td><b>v1.1 MF(DBMF+CTA) vs Core 상관계수</b></td><td class='pur'>+0.02</td><td>SPY 대비 -0.07 (비상관 방어 축)</td></tr><tr><td>v1.1 최장 회복기간 단축 (실측 4.8년)</td><td class='pos'>+5.1개월</td><td>Core 21.3m → v1.1 16.2m (UI 5.22→3.40)</td></tr><tr><td>코어 1호(TAA) vs 2호(Macro) 상관계수</td><td class='cyan'>+0.72</td><td>TAA 손실일 조건부 상관계수 +0.58</td></tr><tr><td>단일계좌 상쇄(Netting) 회전율 절감</td><td class='pos'>-78%p/년</td><td>분리계좌 264% → 통합상쇄 186%</td></tr><tr><td>이론 켈리 최적 코어 배분 (F*=C⁻¹M)</td><td class='ok'>TAA 29% : Macro 71%</td><td>월간 통일 공분산 기반 이론 배분 참고치</td></tr></tbody>
         </table>
       </div>
 
       <div class="panel">
-        <div style="font-size:11.5px; font-weight:700; margin-bottom:5px;">B. 비용 스트레스 및 밴드·상쇄 민감도 (통합 50:50 기준)</div>
+        <div style="font-size:10.8px; font-weight:700; margin-bottom:5px;">4. 비용 스트레스 및 밴드·상쇄 민감도 (코어 50:50 기준)</div>
         <table>
           <thead><tr><th>변형 조건</th><th>CAGR</th><th>순샤프</th><th>MDD</th><th>MDD 기간</th><th>연 회전율</th></tr></thead>
-          <tbody><tr class='hl'><td>기준: 통합 50:50 (단일계좌 상쇄 · ±5%p · 10bps)</td><td>+11.73%</td><td class='ok'>1.10</td><td>-15.1%</td><td>555일</td><td>186%</td></tr><tr><td>분리 계좌 50:50 비교 (상쇄 미적용)</td><td>+11.78%</td><td class='pos'>1.10</td><td>-14.7%</td><td>551일</td><td>262%</td></tr><tr><td>- 5%p 비중 밴드 제거 (매월 전액 조정)</td><td>+11.77%</td><td class='pos'>1.11</td><td>-14.6%</td><td>551일</td><td>271%</td></tr><tr><td>비용 2배 스트레스 (편도 20bps)</td><td>+11.32%</td><td class='ok'>1.06</td><td>-15.4%</td><td>565일</td><td>186%</td></tr></tbody>
+          <tbody><tr class='hl'><td>기준: 코어 50:50 (단일계좌 상쇄 · ±5%p · 10bps)</td><td>+11.59%</td><td class='ok'>1.09</td><td>-15.1%</td><td>565일</td><td>186%</td></tr><tr><td>분리 계좌 50:50 비교 (상쇄 미적용)</td><td>+11.63%</td><td class='ok'>1.09</td><td>-14.6%</td><td>551일</td><td>264%</td></tr><tr><td>- 5%p 비중 밴드 제거 (매월 전액 조정)</td><td>+11.72%</td><td class='pos'>1.10</td><td>-14.6%</td><td>551일</td><td>271%</td></tr><tr><td>비용 2배 스트레스 (편도 20bps)</td><td>+11.18%</td><td class='ok'>1.05</td><td>-15.4%</td><td>571일</td><td>186%</td></tr></tbody>
         </table>
       </div>
     </div>
 
-    <div class="panel" style="margin-top: 8px;">
-      <div style="font-size:11.5px; font-weight:700; margin-bottom:5px;">C. 연도별 OOS 수익률 비교 (월간 통일 통합 포트폴리오 vs 단독 전략)</div>
+    <div class="panel" style="margin-top: 7px;">
+      <div style="font-size:10.8px; font-weight:700; margin-bottom:5px;">5. 연도별 OOS 수익률 비교 (v1.1 통합 vs Core 100% vs 단독 전략 · SPY)</div>
       <table>
-        <thead><tr><th>연도</th><th>통합 50:50</th><th>통합 70:30</th><th>1호 TAA v2.2</th><th>2호 Macro v1.1</th><th>SPY 단순보유</th></tr></thead>
-        <tbody><tr><td><b>2019</b></td><td class='pos'>+9.7%</td><td class='pos'>+8.0%</td><td class='pos'>+6.8%</td><td class='pos'>+11.9%</td><td class='pos'>+31.2%</td></tr><tr><td><b>2020</b></td><td class='pos'>+27.1%</td><td class='pos'>+33.8%</td><td class='pos'>+39.5%</td><td class='pos'>+19.5%</td><td class='pos'>+18.3%</td></tr><tr><td><b>2021</b></td><td class='pos'>+13.8%</td><td class='pos'>+15.2%</td><td class='pos'>+16.1%</td><td class='pos'>+9.1%</td><td class='pos'>+28.7%</td></tr><tr><td><b>2022</b></td><td class='danger'>-13.0%</td><td class='danger'>-15.7%</td><td class='danger'>-18.9%</td><td class='danger'>-5.0%</td><td class='danger'>-18.2%</td></tr><tr><td><b>2023</b></td><td class='pos'>+14.1%</td><td class='pos'>+16.6%</td><td class='pos'>+16.8%</td><td class='pos'>+11.4%</td><td class='pos'>+26.2%</td></tr><tr><td><b>2024</b></td><td class='pos'>+17.3%</td><td class='pos'>+18.6%</td><td class='pos'>+18.2%</td><td class='pos'>+15.4%</td><td class='pos'>+24.9%</td></tr><tr><td><b>2025</b></td><td class='pos'>+32.4%</td><td class='pos'>+38.8%</td><td class='pos'>+41.6%</td><td class='pos'>+20.1%</td><td class='pos'>+17.7%</td></tr><tr><td><b>2026 (YTD)</b></td><td class='pos'>+9.6%</td><td class='pos'>+15.0%</td><td class='pos'>+23.4%</td><td class='danger'>-3.4%</td><td class='pos'>+8.9%</td></tr></tbody>
+        <thead><tr><th>연도</th><th>v1.1 (80:10:10)</th><th>Core 100% (50:50)</th><th>1호 TAA v2.2</th><th>2호 Macro v1.1</th><th>SPY 단순보유</th></tr></thead>
+        <tbody><tr><td><b>2019</b></td><td class='sub'>-</td><td class='pos'>+9.7%</td><td class='pos'>+6.8%</td><td class='pos'>+11.4%</td><td class='pos'>+31.2%</td></tr><tr><td><b>2020</b></td><td class='pos'><b>+22.0%</b></td><td class='pos'>+27.1%</td><td class='pos'>+39.5%</td><td class='pos'>+18.2%</td><td class='pos'>+18.3%</td></tr><tr><td><b>2021</b></td><td class='pos'><b>+13.4%</b></td><td class='pos'>+13.8%</td><td class='pos'>+16.1%</td><td class='pos'>+9.9%</td><td class='pos'>+28.7%</td></tr><tr><td><b>2022</b></td><td class='danger'><b>-6.8%</b></td><td class='danger'>-13.0%</td><td class='danger'>-18.9%</td><td class='danger'>-4.8%</td><td class='danger'>-18.2%</td></tr><tr><td><b>2023</b></td><td class='pos'><b>+9.2%</b></td><td class='pos'>+13.3%</td><td class='pos'>+16.8%</td><td class='pos'>+11.4%</td><td class='pos'>+26.2%</td></tr><tr><td><b>2024</b></td><td class='pos'><b>+17.0%</b></td><td class='pos'>+17.3%</td><td class='pos'>+18.2%</td><td class='pos'>+15.4%</td><td class='pos'>+24.9%</td></tr><tr><td><b>2025</b></td><td class='pos'><b>+27.6%</b></td><td class='pos'>+32.4%</td><td class='pos'>+41.6%</td><td class='pos'>+20.1%</td><td class='pos'>+17.7%</td></tr><tr><td><b>2026 (YTD)</b></td><td class='pos'><b>+8.3%</b></td><td class='pos'>+9.0%</td><td class='pos'>+23.2%</td><td class='danger'>-3.9%</td><td class='pos'>+9.2%</td></tr></tbody>
       </table>
-      <div class="sub-note">* 통합 50:50 기간 일관성: 이전 OOS 샤프 <b>0.96</b> vs 최근 3년 샤프 <b>1.39</b> (현재 낙폭 지속: 142거래일 | Macro v1.1 단독 낙폭 지속: 206거래일)</div>
+      <div class="sub-note">* v1.1 현재 낙폭 지속: <b>145거래일</b> (Core 100% 145거래일) | v1.1 2019년 이전 구간은 DBMF 상장 전이므로 '-' 표기 · 선행편향 검증: PASS (60d 절단 · 1,843일 오차 0.0e+00)</div>
     </div>
   </div>
 </div>
 
 <script>
-const chartData = {"labels": ["2016-01-08", "2016-01-15", "2016-01-22", "2016-01-29", "2016-02-05", "2016-02-12", "2016-02-19", "2016-02-26", "2016-03-04", "2016-03-11", "2016-03-18", "2016-03-25", "2016-04-01", "2016-04-08", "2016-04-15", "2016-04-22", "2016-04-29", "2016-05-06", "2016-05-13", "2016-05-20", "2016-05-27", "2016-06-03", "2016-06-10", "2016-06-17", "2016-06-24", "2016-07-01", "2016-07-08", "2016-07-15", "2016-07-22", "2016-07-29", "2016-08-05", "2016-08-12", "2016-08-19", "2016-08-26", "2016-09-02", "2016-09-09", "2016-09-16", "2016-09-23", "2016-09-30", "2016-10-07", "2016-10-14", "2016-10-21", "2016-10-28", "2016-11-04", "2016-11-11", "2016-11-18", "2016-11-25", "2016-12-02", "2016-12-09", "2016-12-16", "2016-12-23", "2016-12-30", "2017-01-06", "2017-01-13", "2017-01-20", "2017-01-27", "2017-02-03", "2017-02-10", "2017-02-17", "2017-02-24", "2017-03-03", "2017-03-10", "2017-03-17", "2017-03-24", "2017-03-31", "2017-04-07", "2017-04-14", "2017-04-21", "2017-04-28", "2017-05-05", "2017-05-12", "2017-05-19", "2017-05-26", "2017-06-02", "2017-06-09", "2017-06-16", "2017-06-23", "2017-06-30", "2017-07-07", "2017-07-14", "2017-07-21", "2017-07-28", "2017-08-04", "2017-08-11", "2017-08-18", "2017-08-25", "2017-09-01", "2017-09-08", "2017-09-15", "2017-09-22", "2017-09-29", "2017-10-06", "2017-10-13", "2017-10-20", "2017-10-27", "2017-11-03", "2017-11-10", "2017-11-17", "2017-11-24", "2017-12-01", "2017-12-08", "2017-12-15", "2017-12-22", "2017-12-29", "2018-01-05", "2018-01-12", "2018-01-19", "2018-01-26", "2018-02-02", "2018-02-09", "2018-02-16", "2018-02-23", "2018-03-02", "2018-03-09", "2018-03-16", "2018-03-23", "2018-03-30", "2018-04-06", "2018-04-13", "2018-04-20", "2018-04-27", "2018-05-04", "2018-05-11", "2018-05-18", "2018-05-25", "2018-06-01", "2018-06-08", "2018-06-15", "2018-06-22", "2018-06-29", "2018-07-06", "2018-07-13", "2018-07-20", "2018-07-27", "2018-08-03", "2018-08-10", "2018-08-17", "2018-08-24", "2018-08-31", "2018-09-07", "2018-09-14", "2018-09-21", "2018-09-28", "2018-10-05", "2018-10-12", "2018-10-19", "2018-10-26", "2018-11-02", "2018-11-09", "2018-11-16", "2018-11-23", "2018-11-30", "2018-12-07", "2018-12-14", "2018-12-21", "2018-12-28", "2019-01-04", "2019-01-11", "2019-01-18", "2019-01-25", "2019-02-01", "2019-02-08", "2019-02-15", "2019-02-22", "2019-03-01", "2019-03-08", "2019-03-15", "2019-03-22", "2019-03-29", "2019-04-05", "2019-04-12", "2019-04-19", "2019-04-26", "2019-05-03", "2019-05-10", "2019-05-17", "2019-05-24", "2019-05-31", "2019-06-07", "2019-06-14", "2019-06-21", "2019-06-28", "2019-07-05", "2019-07-12", "2019-07-19", "2019-07-26", "2019-08-02", "2019-08-09", "2019-08-16", "2019-08-23", "2019-08-30", "2019-09-06", "2019-09-13", "2019-09-20", "2019-09-27", "2019-10-04", "2019-10-11", "2019-10-18", "2019-10-25", "2019-11-01", "2019-11-08", "2019-11-15", "2019-11-22", "2019-11-29", "2019-12-06", "2019-12-13", "2019-12-20", "2019-12-27", "2020-01-03", "2020-01-10", "2020-01-17", "2020-01-24", "2020-01-31", "2020-02-07", "2020-02-14", "2020-02-21", "2020-02-28", "2020-03-06", "2020-03-13", "2020-03-20", "2020-03-27", "2020-04-03", "2020-04-10", "2020-04-17", "2020-04-24", "2020-05-01", "2020-05-08", "2020-05-15", "2020-05-22", "2020-05-29", "2020-06-05", "2020-06-12", "2020-06-19", "2020-06-26", "2020-07-03", "2020-07-10", "2020-07-17", "2020-07-24", "2020-07-31", "2020-08-07", "2020-08-14", "2020-08-21", "2020-08-28", "2020-09-04", "2020-09-11", "2020-09-18", "2020-09-25", "2020-10-02", "2020-10-09", "2020-10-16", "2020-10-23", "2020-10-30", "2020-11-06", "2020-11-13", "2020-11-20", "2020-11-27", "2020-12-04", "2020-12-11", "2020-12-18", "2020-12-25", "2021-01-01", "2021-01-08", "2021-01-15", "2021-01-22", "2021-01-29", "2021-02-05", "2021-02-12", "2021-02-19", "2021-02-26", "2021-03-05", "2021-03-12", "2021-03-19", "2021-03-26", "2021-04-02", "2021-04-09", "2021-04-16", "2021-04-23", "2021-04-30", "2021-05-07", "2021-05-14", "2021-05-21", "2021-05-28", "2021-06-04", "2021-06-11", "2021-06-18", "2021-06-25", "2021-07-02", "2021-07-09", "2021-07-16", "2021-07-23", "2021-07-30", "2021-08-06", "2021-08-13", "2021-08-20", "2021-08-27", "2021-09-03", "2021-09-10", "2021-09-17", "2021-09-24", "2021-10-01", "2021-10-08", "2021-10-15", "2021-10-22", "2021-10-29", "2021-11-05", "2021-11-12", "2021-11-19", "2021-11-26", "2021-12-03", "2021-12-10", "2021-12-17", "2021-12-24", "2021-12-31", "2022-01-07", "2022-01-14", "2022-01-21", "2022-01-28", "2022-02-04", "2022-02-11", "2022-02-18", "2022-02-25", "2022-03-04", "2022-03-11", "2022-03-18", "2022-03-25", "2022-04-01", "2022-04-08", "2022-04-15", "2022-04-22", "2022-04-29", "2022-05-06", "2022-05-13", "2022-05-20", "2022-05-27", "2022-06-03", "2022-06-10", "2022-06-17", "2022-06-24", "2022-07-01", "2022-07-08", "2022-07-15", "2022-07-22", "2022-07-29", "2022-08-05", "2022-08-12", "2022-08-19", "2022-08-26", "2022-09-02", "2022-09-09", "2022-09-16", "2022-09-23", "2022-09-30", "2022-10-07", "2022-10-14", "2022-10-21", "2022-10-28", "2022-11-04", "2022-11-11", "2022-11-18", "2022-11-25", "2022-12-02", "2022-12-09", "2022-12-16", "2022-12-23", "2022-12-30", "2023-01-06", "2023-01-13", "2023-01-20", "2023-01-27", "2023-02-03", "2023-02-10", "2023-02-17", "2023-02-24", "2023-03-03", "2023-03-10", "2023-03-17", "2023-03-24", "2023-03-31", "2023-04-07", "2023-04-14", "2023-04-21", "2023-04-28", "2023-05-05", "2023-05-12", "2023-05-19", "2023-05-26", "2023-06-02", "2023-06-09", "2023-06-16", "2023-06-23", "2023-06-30", "2023-07-07", "2023-07-14", "2023-07-21", "2023-07-28", "2023-08-04", "2023-08-11", "2023-08-18", "2023-08-25", "2023-09-01", "2023-09-08", "2023-09-15", "2023-09-22", "2023-09-29", "2023-10-06", "2023-10-13", "2023-10-20", "2023-10-27", "2023-11-03", "2023-11-10", "2023-11-17", "2023-11-24", "2023-12-01", "2023-12-08", "2023-12-15", "2023-12-22", "2023-12-29", "2024-01-05", "2024-01-12", "2024-01-19", "2024-01-26", "2024-02-02", "2024-02-09", "2024-02-16", "2024-02-23", "2024-03-01", "2024-03-08", "2024-03-15", "2024-03-22", "2024-03-29", "2024-04-05", "2024-04-12", "2024-04-19", "2024-04-26", "2024-05-03", "2024-05-10", "2024-05-17", "2024-05-24", "2024-05-31", "2024-06-07", "2024-06-14", "2024-06-21", "2024-06-28", "2024-07-05", "2024-07-12", "2024-07-19", "2024-07-26", "2024-08-02", "2024-08-09", "2024-08-16", "2024-08-23", "2024-08-30", "2024-09-06", "2024-09-13", "2024-09-20", "2024-09-27", "2024-10-04", "2024-10-11", "2024-10-18", "2024-10-25", "2024-11-01", "2024-11-08", "2024-11-15", "2024-11-22", "2024-11-29", "2024-12-06", "2024-12-13", "2024-12-20", "2024-12-27", "2025-01-03", "2025-01-10", "2025-01-17", "2025-01-24", "2025-01-31", "2025-02-07", "2025-02-14", "2025-02-21", "2025-02-28", "2025-03-07", "2025-03-14", "2025-03-21", "2025-03-28", "2025-04-04", "2025-04-11", "2025-04-18", "2025-04-25", "2025-05-02", "2025-05-09", "2025-05-16", "2025-05-23", "2025-05-30", "2025-06-06", "2025-06-13", "2025-06-20", "2025-06-27", "2025-07-04", "2025-07-11", "2025-07-18", "2025-07-25", "2025-08-01", "2025-08-08", "2025-08-15", "2025-08-22", "2025-08-29", "2025-09-05", "2025-09-12", "2025-09-19", "2025-09-26", "2025-10-03", "2025-10-10", "2025-10-17", "2025-10-24", "2025-10-31", "2025-11-07", "2025-11-14", "2025-11-21", "2025-11-28", "2025-12-05", "2025-12-12", "2025-12-19", "2025-12-26", "2026-01-02", "2026-01-09", "2026-01-16", "2026-01-23", "2026-01-30", "2026-02-06", "2026-02-13", "2026-02-20", "2026-02-27", "2026-03-06", "2026-03-13", "2026-03-20", "2026-03-27", "2026-04-03", "2026-04-10", "2026-04-17", "2026-04-24", "2026-05-01", "2026-05-08", "2026-05-15", "2026-05-22", "2026-05-29", "2026-06-05", "2026-06-12", "2026-06-19", "2026-06-26", "2026-07-03", "2026-07-10", "2026-07-17", "2026-07-24", "2026-07-31", "2026-08-07", "2026-08-14", "2026-08-21", "2026-08-28", "2026-09-04", "2026-09-11", "2026-09-18", "2026-09-25", "2026-10-02", "2026-10-09", "2026-10-16", "2026-10-23", "2026-10-30", "2026-11-06", "2026-11-13", "2026-11-20", "2026-11-27", "2026-12-04", "2026-12-11", "2026-12-18", "2026-12-25"], "net50": [98.25, 97.18, 98.31, 99.31, 100.4, 102.51, 102.5, 102.41, 103.18, 102.47, 103.13, 102.14, 102.82, 103.3, 103.85, 103.61, 105.53, 105.0, 104.85, 103.88, 103.21, 104.81, 106.08, 106.32, 106.23, 109.19, 110.98, 108.51, 108.55, 109.82, 108.74, 109.39, 109.23, 108.31, 108.97, 107.46, 106.97, 109.05, 108.93, 107.12, 105.93, 106.88, 106.3, 105.04, 104.34, 104.48, 105.27, 104.47, 106.36, 106.03, 106.2, 105.91, 107.66, 108.36, 108.41, 109.03, 109.71, 110.78, 111.81, 112.67, 112.38, 111.67, 112.98, 112.89, 113.48, 112.98, 112.89, 113.85, 115.01, 115.36, 116.14, 116.75, 118.52, 119.81, 118.35, 117.8, 118.83, 117.26, 116.33, 118.84, 120.0, 119.76, 119.65, 118.4, 118.57, 119.45, 120.95, 120.8, 121.37, 120.89, 120.77, 121.31, 122.94, 122.65, 123.2, 124.17, 123.88, 124.58, 125.77, 124.91, 124.32, 125.38, 125.82, 126.83, 129.6, 131.22, 131.69, 134.13, 129.45, 124.26, 129.61, 129.74, 127.65, 130.86, 129.76, 125.12, 126.68, 124.69, 126.53, 126.64, 127.17, 127.11, 128.6, 127.65, 128.63, 128.72, 129.69, 129.65, 128.92, 127.85, 129.04, 129.95, 129.55, 129.65, 130.18, 129.99, 130.11, 131.18, 131.88, 130.48, 131.41, 131.83, 131.6, 130.11, 126.88, 126.86, 123.76, 125.3, 125.61, 125.15, 123.82, 125.69, 125.86, 125.62, 124.55, 125.52, 126.0, 126.12, 125.82, 126.69, 127.82, 128.18, 128.73, 129.02, 126.85, 126.88, 128.17, 128.78, 128.72, 129.28, 129.22, 129.27, 130.49, 130.59, 128.9, 128.41, 127.4, 125.74, 126.76, 126.87, 128.84, 129.45, 129.71, 130.12, 130.13, 130.76, 130.94, 133.44, 135.57, 135.45, 136.73, 136.2, 132.9, 135.2, 134.72, 136.13, 133.95, 133.92, 134.37, 135.54, 132.45, 133.69, 133.96, 134.46, 134.58, 135.58, 137.12, 138.26, 138.77, 140.04, 141.83, 141.51, 140.16, 141.83, 143.18, 144.56, 138.65, 145.89, 135.12, 131.3, 139.83, 140.06, 142.79, 143.63, 145.25, 143.43, 143.86, 145.19, 145.49, 145.86, 145.68, 145.56, 147.61, 147.15, 149.62, 152.15, 152.79, 155.91, 159.51, 162.64, 159.66, 160.64, 163.09, 160.09, 157.78, 157.64, 155.12, 156.69, 161.53, 160.69, 160.86, 154.72, 163.01, 164.02, 164.26, 165.93, 170.32, 169.54, 171.69, 172.04, 175.29, 180.84, 177.26, 180.45, 175.08, 181.06, 183.26, 181.31, 175.3, 176.11, 178.17, 177.82, 178.76, 180.46, 182.94, 186.01, 185.72, 184.85, 188.51, 186.19, 186.05, 188.86, 190.2, 190.19, 184.99, 188.47, 189.81, 189.85, 188.98, 191.14, 190.81, 190.31, 191.32, 189.87, 193.47, 194.74, 192.21, 191.04, 191.52, 189.31, 190.05, 193.09, 195.04, 196.81, 200.16, 200.52, 200.83, 196.08, 194.48, 197.53, 195.78, 198.46, 199.39, 195.67, 196.17, 190.73, 190.44, 192.14, 191.71, 191.92, 192.32, 194.44, 192.13, 192.4, 193.93, 193.25, 192.68, 192.38, 188.58, 185.09, 184.47, 181.9, 182.65, 184.65, 183.96, 182.88, 180.29, 181.01, 180.76, 178.77, 177.9, 179.1, 181.14, 180.92, 183.73, 181.61, 178.77, 176.02, 176.37, 174.15, 172.2, 171.45, 172.81, 171.46, 171.57, 172.51, 172.39, 175.64, 174.95, 175.71, 177.12, 174.64, 173.1, 173.57, 173.52, 177.51, 181.6, 181.61, 182.69, 180.34, 179.01, 177.67, 173.64, 177.16, 175.2, 178.36, 179.88, 182.42, 183.36, 185.04, 183.95, 184.82, 185.56, 184.8, 184.45, 183.88, 186.08, 186.83, 189.18, 186.22, 187.88, 186.58, 190.86, 191.59, 193.39, 189.29, 187.84, 184.35, 186.33, 190.34, 188.42, 188.61, 184.75, 182.79, 182.62, 184.77, 182.87, 180.95, 185.87, 185.0, 187.91, 189.25, 192.1, 191.03, 195.42, 197.32, 198.02, 194.35, 196.68, 197.08, 198.3, 200.71, 202.09, 201.01, 203.82, 206.45, 207.5, 206.76, 210.26, 211.44, 212.24, 211.17, 207.51, 210.31, 209.69, 213.63, 217.27, 215.0, 214.08, 214.55, 218.04, 218.5, 218.47, 223.26, 224.69, 220.87, 219.11, 218.52, 218.08, 224.94, 226.65, 226.07, 222.34, 228.57, 230.41, 231.97, 231.89, 233.05, 235.86, 235.42, 233.26, 236.83, 229.11, 236.38, 236.33, 237.32, 237.05, 233.38, 234.21, 233.53, 232.94, 236.76, 240.69, 240.67, 242.65, 245.86, 245.64, 241.49, 239.63, 239.82, 241.4, 242.72, 237.46, 244.43, 248.86, 250.43, 249.13, 251.86, 249.01, 253.67, 252.9, 254.29, 257.72, 254.95, 255.39, 258.91, 259.12, 259.17, 260.49, 258.03, 263.7, 262.96, 263.55, 264.4, 269.03, 274.24, 277.12, 279.42, 286.61, 288.31, 301.08, 299.79, 298.82, 295.04, 298.3, 294.38, 302.61, 302.91, 304.24, 305.94, 314.51, 310.26, 319.73, 322.96, 335.2, 334.42, 340.13, 346.77, 352.41, 361.64, 343.54, 337.59, 323.24, 321.54, 328.83, 339.81, 349.88, 347.62, 348.93, 365.31, 358.91, 360.8, 371.16, 356.17, 361.42, 368.45, 356.1, 356.59, 359.81, 350.01, 348.19, 348.33, 361.56, 365.59, 366.56, 364.81, 366.64, 363.75, 363.45, 367.66, 366.19, 366.42, 354.62, 351.64, 348.03, 343.04, 342.41, 325.18, 335.49, 340.7, 339.2, 338.04, 336.96], "net70": [97.43, 96.1, 97.37, 98.3, 99.36, 101.12, 100.96, 100.84, 101.32, 100.64, 101.29, 100.48, 101.15, 101.57, 101.95, 100.96, 102.52, 102.0, 101.6, 100.4, 99.99, 101.84, 102.98, 103.4, 103.45, 106.55, 108.42, 106.26, 106.32, 107.57, 106.44, 107.31, 107.16, 106.16, 106.86, 105.21, 104.62, 107.01, 107.04, 105.34, 103.62, 104.69, 103.97, 102.32, 102.63, 102.84, 103.97, 102.73, 105.48, 105.27, 105.54, 104.7, 106.92, 107.52, 107.55, 108.63, 109.16, 110.01, 111.38, 112.37, 112.37, 112.26, 113.5, 113.09, 113.83, 113.29, 112.5, 113.83, 115.74, 116.69, 117.55, 118.08, 120.05, 121.65, 119.77, 119.09, 120.52, 118.78, 117.9, 121.35, 122.68, 122.24, 122.27, 120.14, 120.42, 121.66, 123.09, 122.36, 123.48, 123.17, 123.19, 124.08, 125.86, 125.62, 126.32, 127.56, 126.93, 127.86, 129.62, 128.0, 127.75, 129.19, 129.44, 130.1, 133.71, 135.66, 136.49, 139.43, 133.68, 127.44, 134.04, 134.29, 131.73, 136.09, 134.69, 127.78, 129.92, 127.16, 129.35, 129.61, 130.3, 129.93, 131.96, 129.96, 131.14, 131.34, 132.55, 132.87, 131.85, 130.39, 131.93, 133.44, 133.22, 133.31, 134.06, 133.88, 133.92, 135.28, 136.53, 134.52, 135.67, 135.92, 136.11, 133.67, 129.32, 129.27, 124.98, 127.84, 128.22, 127.83, 126.17, 128.34, 128.44, 128.23, 127.64, 128.55, 128.73, 128.61, 128.06, 129.25, 130.37, 130.84, 131.12, 131.35, 128.66, 128.81, 130.11, 130.97, 130.63, 131.14, 130.98, 131.16, 132.38, 132.78, 130.41, 129.5, 128.26, 126.47, 126.84, 126.84, 129.2, 130.07, 130.1, 130.71, 130.68, 131.34, 131.33, 133.93, 136.63, 136.33, 137.81, 136.7, 132.54, 135.56, 134.86, 136.6, 134.15, 134.06, 134.66, 136.1, 132.57, 134.1, 134.38, 134.95, 134.97, 136.35, 138.3, 139.53, 139.77, 141.46, 143.81, 143.16, 140.76, 143.36, 145.12, 145.93, 138.42, 147.15, 134.95, 131.82, 141.22, 141.3, 144.27, 145.2, 147.3, 145.42, 145.63, 147.32, 147.43, 147.54, 146.49, 147.53, 149.46, 149.93, 152.18, 155.11, 155.47, 159.04, 163.54, 167.28, 163.38, 164.43, 166.96, 163.41, 160.62, 160.12, 157.65, 159.51, 165.63, 164.35, 165.05, 157.22, 168.45, 170.5, 170.97, 174.14, 180.49, 179.15, 180.8, 181.51, 186.09, 195.72, 190.45, 194.75, 186.79, 195.19, 197.74, 195.47, 187.38, 187.71, 190.26, 190.34, 191.65, 194.11, 197.86, 201.12, 200.45, 198.95, 202.49, 199.19, 198.85, 202.07, 203.52, 203.45, 197.74, 202.14, 203.09, 203.18, 202.11, 205.17, 203.99, 204.72, 205.71, 204.35, 208.08, 210.25, 206.84, 205.16, 205.4, 200.77, 201.3, 205.0, 207.7, 210.74, 215.52, 215.2, 216.54, 210.6, 208.78, 212.76, 210.1, 213.3, 214.4, 208.47, 208.44, 200.23, 199.91, 202.43, 201.94, 201.85, 202.42, 204.01, 203.18, 202.26, 204.38, 202.68, 202.21, 201.54, 196.95, 192.23, 191.68, 188.78, 189.94, 191.21, 190.5, 189.66, 187.68, 188.18, 187.95, 185.72, 184.57, 185.74, 187.52, 187.78, 190.1, 188.52, 185.57, 183.71, 183.65, 181.92, 180.19, 179.72, 180.21, 179.26, 180.05, 180.83, 180.14, 183.82, 183.05, 183.72, 184.64, 182.05, 179.79, 180.52, 180.64, 185.48, 190.69, 191.43, 192.88, 189.59, 188.2, 186.68, 182.05, 186.09, 184.32, 187.68, 189.37, 191.83, 192.41, 195.04, 193.96, 194.7, 195.68, 195.09, 196.0, 195.52, 197.84, 199.26, 202.15, 197.77, 199.93, 198.61, 204.11, 204.48, 206.79, 201.16, 199.07, 194.58, 197.0, 201.99, 199.45, 199.55, 194.48, 192.71, 193.3, 194.75, 191.84, 189.03, 195.57, 194.75, 198.67, 200.37, 203.8, 203.06, 207.62, 209.88, 210.7, 206.12, 208.95, 209.98, 211.3, 214.28, 216.13, 215.05, 218.34, 221.17, 221.47, 220.39, 224.85, 225.54, 225.6, 224.01, 218.54, 222.66, 221.99, 226.63, 230.97, 228.58, 227.33, 228.31, 232.94, 233.38, 233.36, 239.16, 240.67, 235.61, 232.95, 231.29, 230.88, 239.64, 241.62, 240.95, 235.51, 243.91, 246.78, 248.74, 248.51, 249.71, 253.34, 253.11, 250.85, 255.13, 246.36, 254.92, 254.25, 255.8, 255.88, 251.65, 252.78, 251.51, 250.46, 254.98, 259.93, 259.48, 261.69, 265.94, 265.02, 258.71, 256.98, 257.47, 259.3, 259.73, 252.83, 262.5, 268.17, 270.57, 269.35, 272.75, 268.48, 275.25, 273.89, 275.41, 279.61, 275.6, 276.23, 280.5, 280.79, 280.3, 282.32, 277.76, 286.02, 285.39, 285.48, 285.48, 290.71, 298.51, 302.6, 304.77, 315.28, 316.31, 334.35, 333.59, 334.68, 328.22, 333.29, 326.61, 336.49, 339.07, 340.05, 342.54, 354.82, 352.43, 366.76, 372.75, 391.9, 391.96, 399.41, 411.42, 421.52, 435.94, 403.97, 395.1, 378.94, 374.66, 385.7, 404.27, 420.36, 417.01, 420.14, 445.1, 436.22, 439.57, 456.4, 426.02, 439.6, 455.68, 432.38, 428.37, 434.37, 416.94, 414.06, 414.58, 433.13, 438.22, 436.75, 435.5, 438.02, 434.78, 435.12, 444.29, 444.99, 444.03, 422.46, 418.64, 412.89, 402.28, 405.37, 378.48, 394.7, 401.27, 399.72, 399.02, 399.0], "taa": [96.33, 94.61, 96.17, 97.21, 98.32, 99.95, 99.68, 99.4, 99.79, 98.98, 99.71, 98.72, 99.38, 100.1, 100.36, 99.22, 101.23, 100.59, 100.32, 99.05, 98.38, 100.34, 101.48, 101.93, 102.0, 105.16, 107.1, 104.27, 104.36, 106.18, 104.85, 105.87, 105.68, 104.67, 105.28, 103.49, 103.09, 105.49, 105.76, 104.44, 102.49, 103.59, 102.67, 100.52, 101.4, 101.78, 103.32, 101.93, 105.0, 105.0, 105.3, 104.24, 106.53, 107.04, 106.94, 108.39, 108.66, 109.47, 111.02, 111.84, 111.95, 112.25, 113.79, 113.4, 114.12, 113.12, 111.97, 113.65, 116.25, 118.02, 119.48, 119.67, 122.14, 123.74, 121.42, 120.42, 122.23, 120.38, 119.39, 123.68, 125.04, 123.98, 123.99, 120.84, 121.5, 123.14, 124.31, 123.15, 124.66, 124.44, 124.59, 125.57, 127.33, 127.28, 128.22, 129.72, 128.87, 129.81, 131.95, 129.68, 129.6, 131.14, 131.12, 131.94, 135.96, 137.96, 138.8, 141.99, 135.65, 128.84, 136.15, 136.92, 134.19, 139.25, 137.72, 129.3, 131.65, 128.26, 131.01, 131.44, 132.27, 131.87, 134.13, 131.84, 133.23, 133.59, 135.04, 135.47, 134.3, 132.51, 134.4, 136.41, 136.32, 136.47, 137.46, 137.17, 137.37, 138.94, 140.72, 138.15, 139.7, 140.03, 140.44, 137.3, 132.14, 131.78, 126.63, 129.86, 130.58, 129.88, 127.4, 130.46, 130.09, 129.88, 128.72, 129.63, 129.63, 129.36, 128.57, 129.94, 130.99, 131.26, 131.47, 131.78, 128.83, 129.25, 130.4, 131.49, 131.0, 131.45, 131.29, 131.64, 132.89, 133.49, 130.41, 129.33, 127.74, 125.55, 125.51, 125.47, 127.93, 128.84, 128.84, 129.55, 129.36, 130.16, 129.91, 132.82, 136.06, 135.9, 137.22, 136.6, 132.57, 135.43, 134.56, 136.48, 133.85, 133.74, 134.26, 135.82, 131.77, 133.43, 133.8, 134.29, 134.35, 135.85, 138.02, 139.17, 139.11, 141.13, 143.73, 142.96, 139.84, 143.07, 145.12, 145.65, 137.02, 147.44, 135.4, 133.8, 143.19, 143.52, 145.49, 146.13, 148.91, 146.76, 147.28, 149.54, 149.58, 149.29, 146.39, 149.12, 151.26, 152.42, 154.42, 157.94, 157.75, 162.1, 167.55, 171.21, 165.95, 167.73, 170.0, 165.88, 162.16, 161.34, 159.44, 161.04, 168.12, 166.86, 167.76, 158.96, 171.7, 173.98, 174.79, 179.43, 186.96, 185.31, 186.91, 187.88, 193.34, 205.48, 199.39, 204.92, 195.64, 205.95, 209.01, 206.68, 197.05, 197.58, 199.85, 199.95, 201.26, 204.38, 208.52, 212.17, 211.32, 209.27, 212.87, 208.45, 207.42, 211.24, 213.22, 213.33, 207.95, 213.03, 213.72, 212.69, 211.56, 214.89, 212.99, 214.89, 215.79, 213.92, 217.95, 220.33, 216.82, 215.35, 215.74, 209.74, 210.39, 214.8, 217.71, 221.71, 227.01, 225.72, 227.76, 221.37, 218.77, 223.64, 219.67, 223.67, 224.41, 217.62, 217.53, 206.09, 205.83, 209.61, 208.27, 207.56, 208.23, 208.31, 207.32, 206.96, 208.87, 207.22, 206.26, 205.19, 200.13, 194.96, 194.55, 191.86, 193.49, 194.35, 193.67, 192.91, 191.27, 191.31, 191.19, 188.84, 187.71, 188.85, 190.42, 190.45, 192.25, 191.02, 188.49, 187.14, 186.63, 185.57, 184.15, 183.77, 183.84, 183.34, 183.75, 184.31, 183.34, 186.59, 185.8, 186.42, 186.93, 183.91, 181.2, 182.06, 181.95, 187.32, 193.26, 194.37, 195.86, 192.29, 190.69, 189.06, 183.99, 188.43, 186.75, 190.01, 191.88, 194.55, 194.91, 198.19, 197.05, 197.71, 198.63, 197.92, 199.77, 199.28, 200.49, 201.72, 204.92, 200.54, 202.5, 200.66, 206.9, 206.96, 209.7, 203.31, 201.04, 196.17, 198.77, 204.35, 201.64, 201.66, 195.77, 194.72, 195.81, 196.28, 192.4, 189.01, 196.25, 195.63, 199.54, 201.26, 204.74, 204.51, 209.67, 211.85, 212.61, 207.35, 210.87, 213.27, 214.88, 217.79, 220.76, 219.6, 223.12, 226.06, 225.23, 224.07, 229.2, 229.27, 228.23, 226.16, 218.88, 224.38, 223.98, 228.56, 233.03, 231.2, 229.78, 231.32, 236.26, 236.8, 236.78, 242.84, 244.06, 237.88, 234.48, 230.66, 230.69, 240.44, 242.63, 242.16, 234.52, 243.56, 247.02, 249.35, 249.04, 250.49, 254.0, 253.64, 251.17, 256.52, 247.52, 255.79, 255.42, 257.71, 257.84, 253.32, 254.66, 252.88, 251.7, 256.4, 261.49, 260.78, 263.06, 267.76, 266.48, 259.4, 257.88, 257.96, 259.78, 259.86, 250.33, 262.65, 268.84, 271.96, 271.49, 275.04, 271.23, 278.77, 277.2, 279.41, 283.23, 278.92, 280.64, 284.39, 284.7, 283.81, 285.93, 280.75, 290.03, 289.66, 289.36, 288.48, 293.38, 302.06, 306.23, 308.03, 319.4, 319.59, 338.92, 339.13, 341.76, 333.92, 339.93, 331.63, 342.68, 346.58, 347.55, 350.34, 364.35, 362.18, 377.82, 384.52, 405.39, 406.12, 414.49, 429.5, 441.57, 458.73, 418.84, 409.44, 393.57, 388.68, 400.38, 424.79, 445.56, 441.42, 445.86, 475.54, 466.04, 470.37, 491.13, 464.7, 479.71, 496.0, 472.75, 471.15, 478.79, 457.99, 453.3, 453.85, 472.4, 479.01, 474.17, 474.84, 478.92, 476.34, 475.87, 488.35, 491.72, 488.38, 460.75, 458.58, 453.43, 436.06, 444.32, 411.67, 432.2, 440.17, 438.97, 438.47, 439.15], "mac": [100.31, 99.99, 100.62, 101.59, 102.41, 104.72, 104.99, 105.11, 106.25, 105.72, 106.32, 105.3, 106.1, 106.42, 107.25, 108.01, 110.04, 109.23, 109.13, 108.76, 108.67, 110.03, 111.43, 111.45, 111.18, 113.98, 115.54, 113.47, 113.41, 114.19, 113.49, 113.87, 113.89, 112.96, 113.62, 112.76, 112.44, 113.79, 113.57, 111.56, 111.27, 111.94, 111.75, 111.42, 109.58, 109.62, 109.66, 109.31, 110.08, 109.43, 109.54, 109.95, 111.25, 111.94, 112.03, 111.84, 112.93, 114.0, 114.53, 115.58, 115.08, 113.22, 114.2, 114.26, 114.84, 114.8, 115.78, 116.07, 116.06, 114.96, 114.87, 116.02, 116.91, 118.03, 117.3, 117.19, 117.36, 116.25, 115.27, 116.19, 116.91, 117.14, 116.72, 117.14, 116.87, 117.26, 119.25, 120.02, 119.51, 118.66, 118.17, 118.29, 119.7, 119.38, 119.57, 120.01, 120.29, 120.75, 121.22, 121.64, 120.57, 121.08, 122.13, 123.35, 125.08, 126.46, 126.7, 128.73, 125.63, 121.35, 125.07, 125.05, 123.49, 124.84, 123.89, 122.73, 123.39, 122.29, 123.47, 123.52, 123.67, 123.91, 124.89, 124.47, 124.83, 124.55, 124.97, 124.78, 124.4, 124.08, 124.41, 124.09, 123.46, 123.65, 123.67, 123.37, 123.36, 124.16, 123.93, 123.22, 123.66, 124.17, 123.85, 123.7, 122.21, 122.42, 121.0, 121.34, 121.31, 121.5, 121.53, 121.9, 122.42, 122.07, 121.46, 122.5, 122.97, 123.12, 123.07, 123.74, 124.77, 125.0, 126.2, 126.69, 125.06, 124.65, 126.01, 126.14, 126.12, 126.75, 126.93, 126.67, 127.55, 127.21, 126.43, 126.18, 125.63, 124.73, 126.31, 126.59, 128.26, 128.67, 128.88, 129.06, 129.46, 129.74, 130.74, 133.14, 134.91, 134.85, 135.98, 135.06, 132.33, 134.25, 134.26, 135.44, 133.46, 133.39, 133.93, 134.81, 132.62, 133.7, 133.72, 134.36, 134.48, 135.33, 136.3, 137.48, 138.43, 138.88, 139.7, 138.83, 137.67, 137.34, 138.01, 140.45, 137.26, 143.23, 135.35, 133.56, 139.65, 140.93, 143.28, 144.91, 145.94, 143.77, 143.9, 145.14, 145.04, 145.18, 145.95, 144.47, 146.46, 145.17, 147.9, 149.85, 151.08, 154.17, 157.19, 160.27, 158.08, 158.51, 161.22, 158.79, 157.51, 157.96, 154.39, 156.25, 158.87, 158.41, 157.9, 154.56, 159.07, 159.11, 158.75, 158.36, 160.14, 160.07, 162.69, 162.51, 164.08, 164.52, 162.95, 164.48, 162.2, 165.2, 166.85, 165.39, 162.27, 162.97, 165.13, 164.2, 165.05, 165.84, 167.35, 169.59, 169.63, 169.7, 173.28, 172.48, 172.92, 174.83, 175.44, 175.21, 169.53, 171.81, 173.27, 173.82, 173.34, 174.47, 174.84, 172.88, 173.84, 173.3, 175.7, 176.16, 174.02, 172.86, 173.31, 172.98, 173.6, 175.61, 177.08, 177.52, 179.9, 181.22, 180.62, 176.68, 175.62, 177.03, 176.89, 178.15, 179.05, 177.43, 178.18, 177.55, 176.72, 177.42, 179.08, 180.43, 180.55, 186.63, 184.5, 182.81, 185.16, 183.82, 184.38, 185.57, 182.51, 180.54, 180.38, 178.13, 176.12, 180.04, 178.87, 177.15, 173.97, 176.58, 176.32, 174.93, 174.59, 174.95, 176.26, 175.86, 178.72, 175.6, 172.36, 168.76, 169.43, 166.5, 164.59, 163.77, 165.17, 164.38, 164.77, 166.08, 166.48, 170.45, 169.74, 170.66, 173.36, 171.9, 171.55, 170.49, 170.07, 174.42, 177.13, 176.12, 176.99, 175.9, 174.25, 173.01, 170.04, 172.45, 171.04, 174.99, 175.83, 177.53, 179.46, 178.65, 177.66, 178.91, 179.26, 179.01, 176.62, 175.07, 176.86, 177.22, 178.54, 176.92, 178.44, 177.32, 180.31, 181.43, 182.25, 180.2, 179.32, 177.07, 178.63, 181.51, 180.2, 180.43, 178.3, 175.58, 174.39, 178.13, 177.56, 177.0, 179.97, 178.57, 180.75, 181.81, 184.63, 183.1, 187.02, 188.62, 189.37, 186.81, 188.22, 186.98, 187.24, 189.61, 188.09, 187.16, 189.21, 190.87, 193.3, 192.85, 195.03, 197.03, 199.07, 198.71, 198.56, 198.82, 198.09, 200.92, 203.53, 200.93, 200.5, 199.84, 202.26, 202.6, 202.36, 206.59, 208.44, 206.81, 206.38, 210.93, 209.32, 213.43, 214.61, 213.58, 214.07, 218.29, 218.98, 220.09, 220.48, 221.38, 222.4, 222.49, 220.19, 221.61, 216.52, 222.5, 221.56, 221.11, 221.13, 218.62, 218.94, 219.71, 219.77, 222.82, 225.45, 225.78, 227.31, 229.38, 229.9, 227.4, 225.03, 225.29, 226.59, 228.71, 226.5, 229.79, 233.65, 233.25, 230.74, 232.57, 229.35, 232.29, 232.27, 232.82, 236.67, 235.6, 234.67, 238.03, 237.73, 238.04, 239.25, 238.09, 240.78, 240.11, 241.73, 243.04, 246.0, 248.44, 249.46, 251.34, 253.9, 254.09, 260.22, 260.31, 258.12, 256.97, 258.23, 257.16, 263.08, 261.02, 262.52, 263.46, 267.53, 262.62, 267.03, 267.9, 273.34, 272.02, 277.11, 278.91, 280.67, 285.24, 280.45, 275.97, 264.28, 264.21, 269.33, 269.66, 271.34, 270.5, 269.14, 272.6, 270.53, 270.07, 270.57, 264.24, 262.66, 263.37, 258.11, 261.08, 261.44, 258.68, 257.73, 258.56, 266.98, 268.84, 273.4, 270.36, 270.63, 269.03, 269.01, 267.57, 263.49, 266.31, 266.17, 263.25, 260.94, 263.2, 259.33, 251.06, 255.84, 258.65, 257.09, 255.1, 253.58], "spy": [95.47, 93.43, 94.78, 96.37, 93.5, 92.84, 95.51, 97.05, 99.71, 100.87, 102.2, 101.57, 103.47, 102.26, 103.9, 104.49, 103.17, 102.87, 102.39, 102.75, 105.13, 105.15, 105.04, 103.8, 102.15, 105.51, 106.88, 108.48, 109.19, 109.13, 109.66, 109.8, 109.84, 109.22, 109.76, 107.2, 107.79, 109.11, 109.27, 108.63, 107.66, 108.1, 107.37, 105.35, 109.33, 110.38, 111.9, 110.98, 114.43, 114.35, 114.69, 113.59, 115.46, 115.37, 115.22, 116.35, 116.54, 117.64, 119.46, 120.3, 121.15, 120.78, 120.97, 119.35, 120.31, 120.04, 118.66, 119.72, 121.51, 122.33, 121.96, 121.62, 123.36, 124.61, 124.23, 124.44, 124.69, 124.01, 124.16, 125.93, 126.61, 126.63, 126.88, 125.2, 124.47, 125.42, 127.1, 126.46, 128.43, 128.56, 129.48, 131.1, 131.4, 132.51, 132.82, 133.2, 133.02, 132.9, 134.19, 136.3, 136.84, 138.06, 138.58, 138.24, 141.64, 143.97, 145.26, 148.46, 142.69, 135.46, 141.48, 142.31, 139.39, 144.46, 142.61, 134.21, 136.86, 135.08, 137.9, 138.66, 138.64, 138.36, 141.91, 141.12, 141.55, 142.3, 144.69, 144.78, 143.53, 141.73, 143.89, 146.07, 146.11, 147.02, 148.16, 147.93, 148.93, 150.21, 151.67, 150.25, 151.97, 153.24, 152.57, 151.05, 144.82, 144.98, 139.25, 142.69, 145.77, 143.65, 138.15, 144.66, 138.32, 136.69, 127.06, 130.78, 133.23, 136.71, 140.65, 140.3, 142.55, 142.77, 146.41, 147.35, 148.02, 144.88, 149.15, 148.06, 149.77, 153.0, 153.84, 153.77, 155.56, 155.89, 152.75, 151.55, 149.93, 145.95, 152.51, 153.36, 156.63, 156.1, 159.01, 160.18, 158.32, 160.9, 155.9, 155.37, 153.89, 151.76, 155.81, 158.79, 160.41, 159.65, 158.11, 157.54, 158.58, 159.48, 161.42, 163.85, 165.35, 166.88, 166.43, 168.23, 168.53, 169.84, 172.51, 173.65, 173.41, 175.19, 178.54, 176.83, 173.05, 178.68, 181.58, 179.37, 159.35, 159.99, 144.86, 123.79, 137.11, 134.28, 150.51, 155.08, 153.09, 153.0, 158.22, 154.88, 159.84, 164.64, 172.77, 164.58, 167.72, 163.05, 169.67, 172.58, 174.82, 174.37, 177.43, 181.81, 183.04, 184.47, 190.51, 186.15, 181.53, 180.4, 179.35, 182.14, 189.23, 189.47, 188.65, 178.15, 191.04, 195.37, 193.86, 198.41, 201.78, 199.85, 202.28, 202.18, 204.85, 208.89, 205.85, 209.78, 202.76, 212.43, 215.13, 213.7, 208.4, 210.19, 215.91, 214.1, 217.67, 220.21, 226.2, 229.37, 229.08, 229.39, 232.04, 228.99, 228.09, 230.9, 232.3, 233.24, 228.83, 235.27, 239.2, 240.19, 237.88, 242.63, 241.84, 244.03, 245.92, 244.51, 248.31, 249.87, 245.66, 244.21, 245.6, 240.25, 242.25, 246.68, 250.69, 254.09, 259.22, 258.52, 259.42, 253.93, 250.86, 260.44, 255.32, 261.28, 263.7, 258.78, 258.02, 243.17, 245.37, 249.12, 244.55, 241.09, 243.04, 239.94, 233.23, 247.57, 252.12, 252.25, 249.27, 243.82, 237.28, 229.46, 229.09, 223.73, 217.0, 231.27, 228.64, 217.09, 204.64, 218.19, 213.24, 217.4, 215.42, 220.99, 230.44, 231.27, 238.89, 236.12, 226.71, 219.39, 227.43, 216.54, 206.65, 200.61, 203.76, 200.86, 210.21, 218.49, 211.37, 223.82, 222.42, 225.96, 228.54, 220.88, 216.25, 216.04, 215.77, 218.96, 224.84, 223.36, 228.89, 232.65, 230.22, 229.78, 223.64, 228.05, 217.74, 220.88, 224.14, 231.87, 231.75, 233.6, 233.46, 235.57, 233.7, 233.11, 237.09, 237.89, 242.36, 243.48, 249.82, 246.27, 251.99, 249.3, 255.4, 257.05, 259.75, 254.0, 253.34, 248.14, 250.11, 256.49, 253.27, 252.93, 245.54, 243.87, 245.04, 246.16, 240.28, 234.28, 247.98, 251.36, 257.17, 259.74, 261.91, 262.53, 268.83, 271.3, 272.25, 268.02, 273.04, 276.33, 279.18, 283.16, 287.08, 286.11, 290.89, 293.76, 293.11, 292.93, 299.47, 300.54, 297.87, 293.52, 284.5, 292.03, 293.77, 299.26, 304.21, 304.2, 303.01, 306.83, 311.87, 313.87, 313.7, 319.71, 322.79, 316.45, 313.83, 307.18, 307.23, 319.52, 324.03, 324.92, 311.48, 323.96, 328.56, 330.42, 331.29, 335.11, 338.0, 334.8, 330.17, 345.87, 338.68, 344.32, 348.39, 351.43, 349.35, 342.95, 345.19, 343.41, 336.76, 346.68, 352.71, 349.14, 348.53, 353.71, 348.05, 344.71, 334.11, 326.51, 328.17, 323.33, 294.01, 310.69, 306.31, 320.41, 329.79, 328.38, 345.75, 336.97, 342.96, 348.63, 347.38, 346.82, 358.86, 364.95, 363.95, 366.26, 371.81, 362.84, 371.86, 375.51, 376.6, 376.45, 377.73, 383.67, 388.41, 387.31, 391.64, 382.16, 388.82, 396.34, 399.16, 392.67, 393.23, 385.68, 399.93, 401.28, 398.98, 399.47, 405.18, 400.99, 407.38, 405.97, 404.54, 406.15, 405.36, 400.15, 404.66, 402.64, 394.65, 388.73, 381.72, 373.2, 385.99, 399.9, 417.96, 420.19, 424.14, 434.13, 435.04, 438.85, 445.23, 434.09, 436.56, 440.63, 430.15, 439.47, 445.47, 438.59, 436.02, 440.8, 456.28, 458.09, 451.83, 453.97, 454.47, 450.98, 450.57, 456.28, 455.27, 460.55, 451.49, 449.55, 447.03, 434.95, 446.24, 408.05, 430.83, 430.68, 417.2, 431.68, 435.86]};
-const orderData = [{"sym": "SPY", "label": "미국 대형주 (S&P 500)", "kr": "TIGER 미국S&P500 (360750) / VOO", "price": 734.44, "w_taa": 34.34, "w_mac": 12.5, "w50": 23.42, "w70": 27.79}, {"sym": "QQQ", "label": "미국 기술주 (Nasdaq 100)", "kr": "TIGER 미국나스닥100 (133690)", "price": 677.26, "w_taa": 0.0, "w_mac": 0.0, "w50": 0.0, "w70": 0.0}, {"sym": "EWY", "label": "한국 주식 (MSCI Korea)", "kr": "KODEX 200 (069500)", "price": 127.34, "w_taa": 7.33, "w_mac": 0.0, "w50": 3.66, "w70": 5.13}, {"sym": "EFA", "label": "미국 제외 선진국", "kr": "KODEX MSCI선진국 (251350) / EFA", "price": 99.75, "w_taa": 0.0, "w_mac": 0.0, "w50": 0.0, "w70": 0.0}, {"sym": "XLP", "label": "미국 필수소비재 (경기방어)", "kr": "KODEX 미국S&P500필수소비재 (453630)", "price": 88.37, "w_taa": 0.0, "w_mac": 12.5, "w50": 6.25, "w70": 3.75}, {"sym": "HYG", "label": "미국 하이일드 채권", "kr": "KODEX iShares미국하이일드액티브 (468380)", "price": 76.2, "w_taa": 0.0, "w_mac": 0.0, "w50": 0.0, "w70": 0.0}, {"sym": "IEF", "label": "미국 중기국채 (7~10Y)", "kr": "ACE 미국10년국채액티브 (0085P0)", "price": 90.75, "w_taa": 0.0, "w_mac": 11.25, "w50": 5.63, "w70": 3.38}, {"sym": "TLT", "label": "미국 장기국채 (20Y+)", "kr": "ACE 미국30년국채액티브 (476760)", "price": 79.89, "w_taa": 0.0, "w_mac": 21.25, "w50": 10.63, "w70": 6.38}, {"sym": "GLD", "label": "금 (인플레·지정학 헤지)", "kr": "SOL 국제금 (0066W0)", "price": 331.31, "w_taa": 0.0, "w_mac": 28.75, "w50": 14.38, "w70": 8.62}, {"sym": "DBC", "label": "글로벌 원자재 (인플레 헤지)", "kr": "원자재 ETF / 직접 매수 (DBC)", "price": 28.44, "w_taa": 0.0, "w_mac": 0.0, "w50": 0.0, "w70": 0.0}, {"sym": "UUP", "label": "미국 달러 지수 (긴축 방어)", "kr": "KODEX 미국달러선물 (261240)", "price": 29.75, "w_taa": 0.0, "w_mac": 7.5, "w50": 3.75, "w70": 2.25}, {"sym": "SHY", "label": "미국 단기국채 (현금 대피)", "kr": "TIGER 미국초단기국채 (0046A0)", "price": 81.08, "w_taa": 58.33, "w_mac": 6.25, "w50": 32.29, "w70": 42.71}];
-let activeSplit = '50';
+const LIVE = {"usdkrw": 1334.3, "prices": {"SPY": 736.27, "QQQ": 674.72, "EWY": 124.86, "EFA": 99.9, "XLP": 89.24, "HYG": 76.28, "IEF": 90.51, "TLT": 79.45, "GLD": 324.24, "DBC": 27.8, "UUP": 29.92, "SHY": 81.11, "DBMF": 32.15, "CTA": 23.48}, "rows": [{"venue": "ISA", "ticker": "SHY", "role": "미국 초단기국채 (현금 대피)", "taa_pct": "72.2%", "mac_pct": "6.2%", "in_acct_w": 0.39236, "tot_w": 0.31389, "etf_guide": "TIGER 미국초단기(3개월이하)국채 (0046A0)"}, {"venue": "ISA", "ticker": "SPY", "role": "미국 대형주 (S&P 500)", "taa_pct": "16.7%", "mac_pct": "21.2%", "in_acct_w": 0.18988, "tot_w": 0.15191, "etf_guide": "TIGER 미국S&P500 (360750) / KODEX (379800)"}, {"venue": "ISA", "ticker": "GLD", "role": "금 현물 (인플레·지정학 헤지)", "taa_pct": "-", "mac_pct": "28.7%", "in_acct_w": 0.14375, "tot_w": 0.115, "etf_guide": "SOL 국제금 (0066W0)"}, {"venue": "ISA", "ticker": "XLP", "role": "미국 필수소비재 (경기방어)", "taa_pct": "-", "mac_pct": "12.5%", "in_acct_w": 0.0625, "tot_w": 0.05, "etf_guide": "KODEX 미국S&P500필수소비재 (453630)"}, {"venue": "ISA", "ticker": "IEF", "role": "미국 중기국채 (7~10Y)", "taa_pct": "-", "mac_pct": "11.2%", "in_acct_w": 0.05625, "tot_w": 0.045, "etf_guide": "ACE 미국10년국채액티브 (0085P0)"}, {"venue": "ISA", "ticker": "TLT", "role": "미국 장기국채 (20Y+)", "taa_pct": "-", "mac_pct": "11.2%", "in_acct_w": 0.05625, "tot_w": 0.045, "etf_guide": "ACE 미국30년국채액티브 (476760)"}, {"venue": "ISA", "ticker": "QQQ", "role": "미국 기술주 (Nasdaq 100)", "taa_pct": "11.1%", "mac_pct": "-", "in_acct_w": 0.05526, "tot_w": 0.04421, "etf_guide": "TIGER 미국나스닥100 (133690)"}, {"venue": "ISA", "ticker": "HYG", "role": "미국 하이일드 채권", "taa_pct": "-", "mac_pct": "8.8%", "in_acct_w": 0.04375, "tot_w": 0.035, "etf_guide": "KODEX iShares미국하이일드액티브 (468380)"}, {"venue": "MERITZ", "ticker": "DBMF", "role": "멀티애셋 추세추종 CTA", "taa_pct": "-", "mac_pct": "-", "in_acct_w": 0.5, "tot_w": 0.1, "etf_guide": "메리츠 Super365: DBMF (iMGP DBi Managed Futures)"}, {"venue": "MERITZ", "ticker": "CTA", "role": "비주식 선물 추세추종 CTA", "taa_pct": "-", "mac_pct": "-", "in_acct_w": 0.5, "tot_w": 0.1, "etf_guide": "메리츠 Super365: CTA (Simplify Managed Futures)"}]};
+const CHART = {"v11": {"labels": ["2019-06-07", "2019-06-14", "2019-06-21", "2019-06-28", "2019-07-05", "2019-07-12", "2019-07-19", "2019-07-26", "2019-08-02", "2019-08-09", "2019-08-16", "2019-08-23", "2019-08-30", "2019-09-06", "2019-09-13", "2019-09-20", "2019-09-27", "2019-10-04", "2019-10-11", "2019-10-18", "2019-10-25", "2019-11-01", "2019-11-08", "2019-11-15", "2019-11-22", "2019-11-29", "2019-12-06", "2019-12-13", "2019-12-20", "2019-12-27", "2020-01-03", "2020-01-10", "2020-01-17", "2020-01-24", "2020-01-31", "2020-02-07", "2020-02-14", "2020-02-21", "2020-02-28", "2020-03-06", "2020-03-13", "2020-03-20", "2020-03-27", "2020-04-03", "2020-04-10", "2020-04-17", "2020-04-24", "2020-05-01", "2020-05-08", "2020-05-15", "2020-05-22", "2020-05-29", "2020-06-05", "2020-06-12", "2020-06-19", "2020-06-26", "2020-07-03", "2020-07-10", "2020-07-17", "2020-07-24", "2020-07-31", "2020-08-07", "2020-08-14", "2020-08-21", "2020-08-28", "2020-09-04", "2020-09-11", "2020-09-18", "2020-09-25", "2020-10-02", "2020-10-09", "2020-10-16", "2020-10-23", "2020-10-30", "2020-11-06", "2020-11-13", "2020-11-20", "2020-11-27", "2020-12-04", "2020-12-11", "2020-12-18", "2020-12-25", "2021-01-01", "2021-01-08", "2021-01-15", "2021-01-22", "2021-01-29", "2021-02-05", "2021-02-12", "2021-02-19", "2021-02-26", "2021-03-05", "2021-03-12", "2021-03-19", "2021-03-26", "2021-04-02", "2021-04-09", "2021-04-16", "2021-04-23", "2021-04-30", "2021-05-07", "2021-05-14", "2021-05-21", "2021-05-28", "2021-06-04", "2021-06-11", "2021-06-18", "2021-06-25", "2021-07-02", "2021-07-09", "2021-07-16", "2021-07-23", "2021-07-30", "2021-08-06", "2021-08-13", "2021-08-20", "2021-08-27", "2021-09-03", "2021-09-10", "2021-09-17", "2021-09-24", "2021-10-01", "2021-10-08", "2021-10-15", "2021-10-22", "2021-10-29", "2021-11-05", "2021-11-12", "2021-11-19", "2021-11-26", "2021-12-03", "2021-12-10", "2021-12-17", "2021-12-24", "2021-12-31", "2022-01-07", "2022-01-14", "2022-01-21", "2022-01-28", "2022-02-04", "2022-02-11", "2022-02-18", "2022-02-25", "2022-03-04", "2022-03-11", "2022-03-18", "2022-03-25", "2022-04-01", "2022-04-08", "2022-04-15", "2022-04-22", "2022-04-29", "2022-05-06", "2022-05-13", "2022-05-20", "2022-05-27", "2022-06-03", "2022-06-10", "2022-06-17", "2022-06-24", "2022-07-01", "2022-07-08", "2022-07-15", "2022-07-22", "2022-07-29", "2022-08-05", "2022-08-12", "2022-08-19", "2022-08-26", "2022-09-02", "2022-09-09", "2022-09-16", "2022-09-23", "2022-09-30", "2022-10-07", "2022-10-14", "2022-10-21", "2022-10-28", "2022-11-04", "2022-11-11", "2022-11-18", "2022-11-25", "2022-12-02", "2022-12-09", "2022-12-16", "2022-12-23", "2022-12-30", "2023-01-06", "2023-01-13", "2023-01-20", "2023-01-27", "2023-02-03", "2023-02-10", "2023-02-17", "2023-02-24", "2023-03-03", "2023-03-10", "2023-03-17", "2023-03-24", "2023-03-31", "2023-04-07", "2023-04-14", "2023-04-21", "2023-04-28", "2023-05-05", "2023-05-12", "2023-05-19", "2023-05-26", "2023-06-02", "2023-06-09", "2023-06-16", "2023-06-23", "2023-06-30", "2023-07-07", "2023-07-14", "2023-07-21", "2023-07-28", "2023-08-04", "2023-08-11", "2023-08-18", "2023-08-25", "2023-09-01", "2023-09-08", "2023-09-15", "2023-09-22", "2023-09-29", "2023-10-06", "2023-10-13", "2023-10-20", "2023-10-27", "2023-11-03", "2023-11-10", "2023-11-17", "2023-11-24", "2023-12-01", "2023-12-08", "2023-12-15", "2023-12-22", "2023-12-29", "2024-01-05", "2024-01-12", "2024-01-19", "2024-01-26", "2024-02-02", "2024-02-09", "2024-02-16", "2024-02-23", "2024-03-01", "2024-03-08", "2024-03-15", "2024-03-22", "2024-03-29", "2024-04-05", "2024-04-12", "2024-04-19", "2024-04-26", "2024-05-03", "2024-05-10", "2024-05-17", "2024-05-24", "2024-05-31", "2024-06-07", "2024-06-14", "2024-06-21", "2024-06-28", "2024-07-05", "2024-07-12", "2024-07-19", "2024-07-26", "2024-08-02", "2024-08-09", "2024-08-16", "2024-08-23", "2024-08-30", "2024-09-06", "2024-09-13", "2024-09-20", "2024-09-27", "2024-10-04", "2024-10-11", "2024-10-18", "2024-10-25", "2024-11-01", "2024-11-08", "2024-11-15", "2024-11-22", "2024-11-29", "2024-12-06", "2024-12-13", "2024-12-20", "2024-12-27", "2025-01-03", "2025-01-10", "2025-01-17", "2025-01-24", "2025-01-31", "2025-02-07", "2025-02-14", "2025-02-21", "2025-02-28", "2025-03-07", "2025-03-14", "2025-03-21", "2025-03-28", "2025-04-04", "2025-04-11", "2025-04-18", "2025-04-25", "2025-05-02", "2025-05-09", "2025-05-16", "2025-05-23", "2025-05-30", "2025-06-06", "2025-06-13", "2025-06-20", "2025-06-27", "2025-07-04", "2025-07-11", "2025-07-18", "2025-07-25", "2025-08-01", "2025-08-08", "2025-08-15", "2025-08-22", "2025-08-29", "2025-09-05", "2025-09-12", "2025-09-19", "2025-09-26", "2025-10-03", "2025-10-10", "2025-10-17", "2025-10-24", "2025-10-31", "2025-11-07", "2025-11-14", "2025-11-21", "2025-11-28", "2025-12-05", "2025-12-12", "2025-12-19", "2025-12-26", "2026-01-02", "2026-01-09", "2026-01-16", "2026-01-23", "2026-01-30", "2026-02-06", "2026-02-13", "2026-02-20", "2026-02-27", "2026-03-06", "2026-03-13", "2026-03-20", "2026-03-27", "2026-04-03", "2026-04-10", "2026-04-17", "2026-04-24", "2026-05-01", "2026-05-08", "2026-05-15", "2026-05-22", "2026-05-29", "2026-06-05", "2026-06-12", "2026-06-19", "2026-06-26", "2026-07-03", "2026-07-10", "2026-07-17", "2026-07-24", "2026-07-31", "2026-08-07", "2026-08-14", "2026-08-21", "2026-08-28", "2026-09-04", "2026-09-11", "2026-09-18", "2026-09-25", "2026-10-02", "2026-10-09", "2026-10-16", "2026-10-23", "2026-10-30", "2026-11-06", "2026-11-13", "2026-11-20", "2026-11-27", "2026-12-04", "2026-12-11", "2026-12-18", "2026-12-25", "2027-01-01"], "eq": {"v11": [101.05, 101.28, 102.39, 102.87, 103.29, 103.33, 103.51, 104.22, 104.27, 105.98, 108.36, 108.1, 109.52, 109.0, 105.71, 107.85, 107.78, 109.02, 107.14, 106.92, 107.29, 108.13, 105.98, 106.88, 107.18, 107.64, 107.56, 108.35, 109.45, 110.25, 110.63, 111.54, 113.01, 112.72, 111.49, 112.97, 114.18, 115.35, 110.06, 115.69, 107.74, 105.09, 111.11, 111.16, 113.11, 113.84, 115.27, 113.81, 113.98, 114.93, 114.77, 114.74, 114.04, 114.08, 115.3, 115.04, 116.61, 118.5, 118.89, 121.25, 123.79, 125.93, 123.49, 124.23, 125.88, 123.87, 122.36, 122.06, 119.96, 121.33, 124.43, 123.83, 124.15, 119.94, 125.72, 126.15, 126.36, 127.53, 130.42, 129.9, 131.72, 131.63, 134.07, 138.22, 135.46, 137.93, 133.91, 138.53, 140.55, 139.36, 135.04, 136.21, 137.94, 137.5, 137.89, 139.04, 140.83, 143.01, 142.87, 142.34, 145.11, 143.64, 143.36, 145.61, 146.45, 146.49, 142.47, 145.18, 146.26, 145.96, 145.29, 146.89, 146.71, 145.92, 146.49, 145.34, 147.94, 148.85, 146.9, 146.21, 146.54, 144.99, 145.58, 147.97, 149.38, 150.85, 152.9, 153.23, 153.08, 149.44, 148.13, 150.42, 149.34, 151.11, 152.0, 149.87, 149.85, 146.44, 146.73, 147.82, 147.99, 147.53, 148.46, 150.27, 149.69, 149.32, 151.99, 151.0, 151.26, 151.86, 149.76, 148.31, 148.34, 146.94, 146.97, 148.12, 147.78, 147.57, 145.86, 146.27, 146.68, 145.78, 145.74, 146.26, 146.89, 146.85, 148.45, 147.71, 145.99, 144.71, 144.94, 143.95, 143.42, 142.69, 143.65, 143.42, 143.08, 143.56, 143.62, 143.94, 143.3, 143.62, 143.42, 142.22, 140.85, 141.51, 141.66, 143.69, 145.97, 145.76, 146.42, 144.86, 144.62, 144.31, 142.22, 144.33, 142.18, 141.55, 142.35, 144.0, 144.52, 146.06, 145.62, 146.54, 146.7, 146.65, 146.73, 146.47, 147.61, 148.12, 149.75, 147.86, 149.03, 148.22, 150.51, 151.1, 152.63, 149.94, 149.44, 147.24, 148.22, 150.65, 149.75, 150.64, 148.49, 147.65, 147.19, 148.2, 147.27, 145.84, 148.49, 148.29, 149.25, 150.37, 151.29, 151.11, 153.15, 154.23, 154.64, 152.61, 153.91, 154.75, 155.45, 157.23, 158.36, 158.26, 160.2, 161.69, 161.97, 162.64, 164.61, 165.75, 166.9, 166.97, 165.12, 167.69, 166.36, 169.32, 171.99, 170.36, 169.56, 169.56, 171.34, 172.09, 172.56, 175.52, 175.9, 173.45, 171.98, 170.38, 170.21, 175.26, 176.11, 175.68, 173.26, 177.39, 178.44, 179.88, 179.65, 180.54, 182.52, 181.7, 180.56, 182.65, 177.93, 183.37, 183.19, 183.51, 183.9, 181.66, 181.92, 181.93, 182.09, 184.7, 187.08, 186.89, 188.49, 190.72, 190.7, 187.17, 185.9, 186.11, 187.45, 188.25, 184.14, 187.92, 191.15, 192.48, 190.79, 192.93, 190.92, 193.94, 193.15, 194.6, 197.02, 195.07, 195.07, 197.56, 198.19, 198.14, 199.3, 196.43, 200.5, 200.32, 201.26, 201.73, 204.59, 208.29, 210.4, 212.34, 216.87, 218.03, 226.93, 225.67, 224.85, 222.17, 224.57, 221.9, 227.71, 227.3, 228.43, 229.99, 236.03, 232.78, 239.45, 241.45, 250.05, 249.41, 253.85, 258.52, 263.12, 269.68, 257.77, 254.05, 244.36, 243.5, 248.66, 254.63, 260.2, 260.37, 262.49, 272.08, 269.26, 269.49, 274.88, 265.64, 268.15, 271.43, 262.44, 262.71, 265.22, 260.64, 260.98, 259.83, 266.48, 270.5, 272.38, 270.53, 272.51, 273.05, 272.65, 274.65, 274.48, 274.87, 268.4, 267.24, 264.18, 257.32, 258.09, 245.64, 251.83, 254.87, 252.7, 252.71, 251.66, 250.32], "core": [100.81, 100.9, 102.46, 102.95, 103.15, 103.48, 103.49, 103.99, 104.13, 106.13, 107.82, 107.72, 108.74, 108.32, 105.7, 107.52, 107.14, 108.26, 106.53, 106.5, 106.87, 107.8, 105.34, 106.32, 106.54, 106.94, 107.03, 107.83, 109.05, 109.96, 110.36, 111.38, 112.8, 112.54, 111.47, 112.8, 113.87, 114.97, 110.26, 116.03, 107.46, 104.42, 111.21, 111.39, 113.56, 114.23, 115.52, 114.07, 114.41, 115.47, 115.71, 116.0, 115.86, 115.76, 117.4, 117.02, 119.0, 121.0, 121.51, 123.99, 126.86, 129.35, 126.97, 127.76, 129.7, 127.32, 125.48, 125.37, 123.37, 124.62, 128.46, 127.8, 127.93, 123.05, 129.64, 130.44, 130.64, 131.96, 135.45, 134.83, 136.54, 136.83, 139.41, 143.82, 140.98, 143.51, 139.24, 144.0, 145.74, 144.19, 139.41, 140.06, 141.7, 141.42, 142.17, 143.52, 145.49, 147.93, 147.7, 147.01, 149.92, 148.07, 147.97, 150.2, 151.26, 151.25, 147.12, 149.89, 150.96, 150.98, 150.3, 152.01, 151.75, 151.36, 152.15, 151.0, 153.87, 154.88, 152.86, 151.93, 152.31, 150.56, 151.15, 153.56, 155.11, 156.52, 159.18, 159.47, 159.72, 155.94, 154.67, 157.09, 155.71, 157.83, 158.58, 155.61, 156.01, 151.69, 151.46, 152.8, 152.47, 152.64, 152.95, 154.64, 152.8, 153.01, 154.23, 153.69, 153.24, 153.0, 149.98, 147.2, 146.71, 144.67, 145.26, 146.85, 146.31, 145.44, 143.38, 143.96, 143.76, 142.18, 141.48, 142.44, 144.06, 143.89, 146.12, 144.43, 142.18, 139.99, 140.27, 138.5, 136.95, 136.36, 137.44, 136.36, 136.45, 137.2, 137.1, 139.68, 139.14, 139.74, 140.86, 138.89, 137.67, 138.04, 138.0, 141.18, 144.43, 144.43, 145.29, 143.43, 142.36, 141.3, 138.09, 140.8, 139.41, 141.77, 142.86, 144.72, 145.43, 146.67, 145.89, 146.51, 147.11, 146.67, 146.46, 145.93, 147.27, 147.87, 149.62, 147.24, 148.47, 147.4, 150.84, 151.43, 152.83, 149.56, 148.4, 145.6, 147.16, 150.33, 148.79, 148.94, 145.88, 144.27, 144.11, 145.83, 144.36, 142.84, 146.73, 145.95, 148.3, 149.37, 151.68, 150.82, 154.27, 155.77, 156.33, 153.45, 155.25, 155.52, 156.48, 158.38, 159.45, 158.62, 160.84, 162.9, 163.76, 163.2, 165.94, 166.89, 167.55, 166.7, 163.88, 166.05, 165.58, 168.69, 171.55, 169.79, 169.06, 169.45, 172.19, 172.57, 172.54, 176.3, 177.44, 174.43, 173.04, 172.55, 172.21, 177.62, 178.96, 178.51, 175.56, 180.49, 181.94, 183.18, 183.11, 184.03, 186.25, 185.9, 184.19, 187.01, 180.91, 186.65, 186.61, 187.39, 187.18, 184.28, 184.94, 184.4, 183.93, 186.96, 190.05, 190.04, 191.6, 194.14, 193.96, 190.69, 189.23, 189.38, 190.62, 191.66, 187.5, 193.01, 196.5, 197.74, 196.71, 198.87, 196.62, 200.3, 199.7, 200.79, 203.5, 201.32, 201.67, 204.44, 204.61, 204.65, 205.69, 203.75, 208.22, 207.63, 208.11, 208.77, 212.42, 216.54, 218.82, 220.63, 226.3, 227.65, 237.72, 236.7, 235.94, 232.96, 235.53, 232.43, 238.93, 239.17, 240.22, 241.56, 248.32, 244.97, 252.45, 255.0, 264.66, 264.04, 268.55, 273.79, 278.24, 285.54, 271.25, 266.56, 255.23, 253.89, 259.64, 268.31, 276.26, 274.48, 275.52, 288.44, 283.39, 284.88, 293.06, 281.23, 285.37, 290.92, 281.17, 281.55, 284.1, 276.37, 274.93, 275.04, 285.48, 288.66, 289.43, 288.05, 289.49, 287.21, 286.98, 290.3, 289.14, 289.32, 280.0, 277.66, 274.81, 270.87, 270.37, 256.76, 264.9, 269.02, 267.83, 266.91, 266.09, 264.64], "mf": [101.18, 101.98, 101.26, 101.7, 102.96, 101.87, 102.7, 104.26, 103.96, 104.51, 109.59, 108.72, 111.7, 110.8, 104.87, 108.28, 109.43, 111.16, 108.67, 107.71, 108.09, 108.54, 107.65, 108.24, 108.86, 109.54, 108.78, 109.52, 110.14, 110.5, 110.77, 111.25, 112.93, 112.49, 110.66, 112.72, 114.45, 115.9, 108.32, 113.37, 107.92, 106.9, 109.77, 109.32, 110.34, 111.32, 113.31, 111.8, 111.3, 111.8, 110.05, 108.7, 105.76, 106.37, 105.95, 106.11, 106.04, 107.49, 107.38, 109.24, 110.47, 111.17, 108.49, 109.03, 109.51, 109.01, 108.81, 107.78, 105.28, 107.1, 107.2, 106.88, 107.94, 106.46, 108.96, 107.87, 108.16, 108.71, 109.16, 109.05, 111.29, 109.67, 111.54, 114.57, 112.21, 114.39, 111.41, 115.46, 118.54, 118.78, 116.36, 119.61, 121.72, 120.62, 119.55, 119.92, 120.92, 122.1, 122.28, 122.44, 124.63, 124.67, 123.7, 125.98, 125.94, 126.15, 122.64, 125.11, 126.22, 124.61, 124.02, 125.13, 125.26, 122.87, 122.54, 121.4, 122.93, 123.45, 121.76, 122.02, 122.15, 121.44, 122.05, 124.28, 125.16, 126.85, 126.44, 126.9, 125.2, 122.1, 120.68, 122.38, 122.55, 122.89, 124.36, 125.58, 123.91, 124.18, 126.54, 126.59, 128.81, 125.82, 129.19, 131.51, 134.94, 130.8, 135.76, 134.3, 137.27, 141.17, 142.69, 146.49, 148.53, 149.74, 147.57, 146.99, 147.47, 149.79, 149.51, 149.36, 152.13, 153.89, 156.38, 155.1, 151.9, 152.41, 151.46, 154.48, 154.9, 157.25, 157.3, 159.35, 162.84, 161.63, 162.06, 165.13, 163.17, 162.59, 163.25, 154.74, 153.8, 152.97, 147.69, 149.55, 147.69, 149.44, 150.28, 147.82, 146.26, 145.26, 145.1, 144.81, 147.72, 150.28, 152.48, 152.23, 147.13, 135.35, 134.92, 135.81, 135.48, 138.19, 139.11, 141.03, 139.56, 141.01, 142.18, 142.99, 143.23, 143.41, 144.58, 144.72, 145.61, 145.79, 143.61, 144.17, 146.1, 145.77, 147.88, 148.04, 146.78, 146.26, 147.87, 151.52, 152.94, 155.13, 153.66, 151.87, 153.1, 152.05, 149.7, 151.72, 147.29, 148.55, 144.05, 146.38, 143.04, 142.46, 142.26, 143.53, 142.96, 145.91, 145.63, 146.9, 148.18, 150.79, 151.66, 151.02, 149.05, 154.32, 153.49, 155.32, 158.32, 161.87, 163.73, 167.87, 163.12, 165.47, 167.22, 166.24, 165.23, 163.75, 161.83, 164.05, 166.41, 166.23, 163.69, 163.44, 161.68, 155.62, 156.07, 159.58, 158.51, 158.24, 157.82, 158.81, 158.39, 160.48, 159.55, 160.19, 161.09, 158.49, 159.41, 158.56, 159.42, 163.49, 162.74, 161.3, 163.98, 164.32, 163.12, 165.24, 167.83, 168.72, 168.17, 167.35, 168.96, 169.85, 170.38, 166.1, 165.5, 165.91, 167.49, 167.35, 163.63, 160.88, 162.89, 164.54, 160.4, 162.38, 161.41, 161.74, 160.33, 163.01, 164.26, 163.36, 162.07, 163.32, 165.66, 165.28, 166.84, 160.6, 162.95, 164.37, 167.09, 166.75, 166.51, 168.46, 169.86, 172.2, 172.14, 172.54, 176.6, 174.41, 173.39, 172.02, 173.66, 172.73, 175.65, 172.73, 174.06, 176.49, 179.5, 176.74, 180.05, 179.81, 183.95, 183.27, 187.24, 189.57, 194.61, 198.12, 195.97, 196.21, 193.28, 194.4, 197.1, 192.32, 188.4, 196.27, 202.6, 198.94, 204.91, 200.21, 194.4, 193.88, 191.73, 188.45, 182.45, 182.32, 184.4, 189.01, 194.16, 189.79, 185.37, 191.35, 196.16, 193.21, 196.54, 204.66, 203.88, 202.08, 204.6, 205.51, 207.5, 209.71, 206.43, 192.36, 196.38, 188.29, 188.54, 188.31, 183.47, 185.94, 184.34, 183.17], "spy": [104.5, 105.08, 107.32, 106.96, 108.95, 109.75, 108.48, 110.25, 106.82, 106.45, 105.44, 103.98, 106.76, 108.8, 109.91, 109.39, 108.33, 107.95, 108.66, 109.28, 110.61, 112.27, 113.3, 114.34, 114.04, 115.27, 115.47, 116.37, 118.2, 118.99, 118.82, 120.04, 122.34, 121.16, 118.57, 122.43, 124.42, 122.9, 109.18, 109.62, 99.25, 84.82, 93.94, 92.0, 103.13, 106.26, 104.9, 104.83, 108.41, 106.12, 109.52, 112.81, 118.38, 112.77, 114.92, 111.72, 116.25, 118.25, 119.79, 119.47, 121.57, 124.57, 125.42, 126.4, 130.53, 127.55, 124.38, 123.6, 122.89, 124.8, 129.66, 129.83, 129.26, 122.07, 130.9, 133.87, 132.83, 135.95, 138.26, 136.93, 138.6, 138.53, 140.36, 143.13, 141.04, 143.74, 138.93, 145.55, 147.4, 146.42, 142.79, 144.02, 147.94, 146.7, 149.14, 150.89, 154.99, 157.16, 156.96, 157.17, 158.99, 156.9, 156.29, 158.21, 159.17, 159.82, 156.79, 161.21, 163.89, 164.57, 162.99, 166.24, 165.7, 167.21, 168.5, 167.54, 170.14, 171.21, 168.32, 167.33, 168.28, 164.62, 165.99, 169.02, 171.77, 174.1, 177.62, 177.14, 177.75, 173.99, 171.89, 178.45, 174.94, 179.03, 180.69, 177.31, 176.79, 166.62, 168.13, 170.7, 167.56, 165.19, 166.53, 164.41, 159.8, 169.63, 172.75, 172.84, 170.79, 167.06, 162.58, 157.22, 156.97, 153.3, 148.68, 158.46, 156.66, 148.75, 140.22, 149.5, 146.11, 148.96, 147.6, 151.42, 157.9, 158.46, 163.69, 161.79, 155.34, 150.33, 155.83, 148.37, 141.6, 137.45, 139.61, 137.63, 144.04, 149.71, 144.83, 153.36, 152.4, 154.83, 156.59, 151.34, 148.17, 148.03, 147.85, 150.03, 154.06, 153.04, 156.83, 159.41, 157.75, 157.44, 153.24, 156.26, 149.19, 151.34, 153.58, 158.87, 158.79, 160.06, 159.96, 161.41, 160.13, 159.73, 162.45, 163.0, 166.06, 166.83, 171.17, 168.74, 172.66, 170.82, 175.0, 176.13, 177.98, 174.04, 173.59, 170.02, 171.37, 175.74, 173.53, 173.31, 168.24, 167.1, 167.9, 168.67, 164.64, 160.53, 169.91, 172.23, 176.21, 177.97, 179.46, 179.89, 184.2, 185.89, 186.54, 183.64, 187.08, 189.34, 191.29, 194.02, 196.71, 196.04, 199.32, 201.28, 200.83, 200.71, 205.19, 205.93, 204.1, 201.12, 194.94, 200.1, 201.29, 205.05, 208.44, 208.43, 207.62, 210.23, 213.69, 215.06, 214.94, 219.06, 221.17, 216.83, 215.03, 210.47, 210.51, 218.93, 222.02, 222.63, 213.42, 221.97, 225.12, 226.4, 227.0, 229.61, 231.6, 229.4, 226.23, 236.99, 232.06, 235.92, 238.71, 240.8, 239.37, 234.98, 236.52, 235.3, 230.75, 237.54, 241.67, 239.23, 238.81, 242.36, 238.48, 236.19, 228.93, 223.72, 224.86, 221.54, 201.45, 212.88, 209.88, 219.54, 225.97, 225.0, 236.91, 230.89, 234.99, 238.88, 238.02, 237.64, 245.89, 250.06, 249.37, 250.96, 254.76, 248.61, 254.79, 257.3, 258.05, 257.94, 258.82, 262.88, 266.13, 265.38, 268.34, 261.85, 266.41, 271.57, 273.5, 269.05, 269.44, 264.26, 274.03, 274.95, 273.38, 273.71, 277.62, 274.75, 279.14, 278.17, 277.19, 278.29, 277.75, 274.18, 277.27, 275.89, 270.41, 266.35, 261.55, 255.71, 264.48, 274.01, 286.38, 287.91, 290.62, 297.46, 298.09, 300.69, 305.07, 297.43, 299.13, 301.91, 294.74, 301.12, 305.23, 300.52, 298.76, 302.03, 312.64, 313.88, 309.59, 311.06, 311.39, 309.01, 308.72, 312.64, 311.95, 315.56, 309.36, 308.03, 306.3, 298.02, 305.76, 279.59, 295.2, 295.1, 285.86, 295.78, 301.0, 299.39]}, "dd": {"v11": [-0.02, -0.53, -0.5, -0.7, -0.75, -1.11, -0.84, -0.62, -0.67, -0.48, -0.12, -0.75, -0.05, -1.33, -4.23, -3.54, -2.42, -2.44, -2.94, -3.13, -3.39, -3.35, -3.99, -4.08, -3.0, -2.73, -3.24, -2.86, -1.54, -0.76, -0.59, -0.12, -0.09, -0.45, -1.53, -1.11, -0.15, 0.0, -4.58, -2.93, -7.68, -10.99, -7.29, -4.77, -3.42, -1.98, -1.36, -1.74, -2.3, -1.79, -1.25, -1.62, -1.53, -1.85, -1.25, -1.0, -0.54, -0.03, -0.48, 0.0, -0.28, -0.91, -3.6, -2.58, -2.13, -2.53, -4.1, -3.96, -6.37, -4.54, -4.34, -2.56, -3.29, -5.63, -4.91, -1.95, -0.58, -0.56, -0.76, -0.86, -0.84, -1.51, 0.0, -0.47, -1.99, -1.19, -3.85, -1.99, -0.08, -1.11, -3.92, -4.15, -4.24, -2.68, -3.38, -2.71, -0.35, -0.21, -0.93, -0.85, -0.9, -2.86, -1.73, -0.39, -0.56, -0.15, -2.88, -1.81, -1.37, -1.23, -0.96, -2.39, -0.51, -1.04, -1.63, -1.85, -0.53, -0.22, -1.31, -1.78, -2.71, -3.19, -3.26, -2.54, -0.57, -0.28, -0.11, -0.53, -0.4, -2.77, -4.02, -3.3, -2.87, -3.47, -1.21, -2.5, -2.83, -4.72, -5.63, -4.07, -3.99, -4.02, -4.57, -3.27, -2.61, -3.69, -2.21, -1.81, -2.03, -1.9, -2.57, -3.63, -3.79, -4.53, -4.83, -4.18, -4.16, -3.99, -5.21, -5.16, -4.91, -5.16, -5.21, -5.32, -4.77, -4.72, -4.3, -3.9, -5.02, -5.85, -5.92, -6.34, -6.69, -7.17, -6.78, -6.79, -6.92, -6.81, -6.84, -6.89, -6.77, -6.76, -6.73, -8.03, -8.36, -8.61, -8.25, -7.68, -6.41, -5.95, -4.82, -5.75, -6.04, -6.14, -7.47, -7.28, -7.5, -8.7, -7.5, -7.37, -6.06, -5.87, -5.26, -5.9, -4.85, -4.62, -4.95, -5.56, -4.85, -4.37, -3.25, -3.8, -3.95, -3.57, -3.49, -1.87, -1.47, -2.45, -2.77, -4.24, -4.07, -3.24, -2.73, -2.35, -3.39, -4.04, -4.86, -3.86, -4.19, -5.24, -4.84, -3.79, -3.4, -2.69, -2.1, -2.27, -1.57, -0.89, -0.42, -1.73, -1.17, -1.83, -0.37, -1.05, -0.33, -1.04, -0.55, -0.24, -0.7, -0.63, -0.34, -0.45, -0.88, -1.1, -2.2, -2.19, -2.14, -0.8, -0.1, -1.61, -1.85, -2.11, -1.29, -0.45, -0.39, 0.0, -0.46, -2.14, -3.84, -3.87, -5.58, -3.48, -1.31, -1.13, -2.25, -1.7, -0.82, -0.26, -0.63, -0.99, -0.26, -0.94, -1.48, -1.51, -2.91, -2.06, -0.95, -0.3, -0.76, -2.73, -1.83, -2.33, -1.95, -1.86, -0.03, -1.19, -0.31, -0.54, -1.07, -3.21, -3.69, -4.38, -2.91, -2.77, -4.47, -6.31, -2.29, -0.9, -1.52, -1.39, -2.64, -1.45, -1.06, -0.31, -0.06, -0.99, -1.04, -0.47, -0.57, -0.44, -0.69, -2.12, -1.13, -0.59, -1.33, -0.37, 0.0, 0.0, -0.55, -0.56, 0.0, -1.86, -0.83, -3.21, -3.67, -4.27, -3.2, -4.57, -3.28, -2.17, -2.16, -1.62, 0.0, -2.11, -0.51, -0.28, 0.0, -4.14, -5.47, -1.85, -2.01, 0.0, -5.1, -5.79, -9.39, -10.89, -9.92, -7.36, -5.21, -4.99, -3.86, -2.94, -1.73, -2.54, -0.89, -4.23, -5.35, -3.46, -5.39, -5.29, -5.08, -6.04, -6.02, -7.9, -6.02, -3.47, -3.26, -2.47, -2.9, -2.0, -2.77, -1.15, -2.08, -1.39, -3.24, -3.88, -4.76, -7.57, -7.02, -11.45, -10.2, -8.77, -8.9, -9.27, -9.27, -9.76], "core": [-0.07, -0.53, -0.22, -0.62, -0.86, -1.08, -0.74, -0.68, -0.83, -0.39, -0.08, -0.59, -0.12, -1.2, -3.59, -3.06, -2.28, -2.51, -2.83, -3.0, -3.12, -3.09, -3.92, -4.03, -2.83, -2.78, -3.18, -2.61, -1.2, -0.42, -0.37, -0.11, -0.12, -0.43, -1.39, -0.98, -0.19, 0.0, -4.09, -2.5, -7.77, -11.63, -7.95, -5.18, -3.5, -1.82, -1.47, -1.91, -2.42, -1.8, -0.81, -1.01, -0.52, -2.2, -1.5, -1.24, -0.7, -0.12, -0.5, -0.07, -0.35, -0.88, -3.72, -2.42, -1.98, -2.67, -4.5, -4.16, -6.69, -4.74, -4.33, -2.31, -3.03, -5.94, -5.07, -1.61, -0.65, -0.52, -0.64, -0.97, -1.02, -1.35, 0.0, -0.44, -1.98, -1.26, -3.92, -1.92, -0.2, -1.26, -4.34, -4.98, -5.05, -3.46, -3.86, -3.33, -0.76, -0.42, -0.88, -0.83, -0.83, -2.96, -1.79, -0.51, -0.59, -0.39, -2.86, -1.8, -1.31, -1.0, -0.91, -2.08, -0.62, -0.88, -1.31, -1.41, -0.38, -0.07, -1.3, -1.9, -2.88, -3.49, -3.46, -2.8, -0.69, -0.22, 0.0, -0.63, -0.2, -2.56, -3.74, -2.98, -2.76, -3.41, -0.92, -2.77, -2.88, -5.22, -6.53, -4.6, -4.73, -4.77, -5.55, -4.19, -4.53, -5.5, -4.28, -4.19, -4.63, -4.79, -6.29, -8.03, -8.54, -9.61, -9.92, -8.98, -8.81, -9.12, -10.82, -10.41, -10.47, -11.38, -11.78, -11.68, -11.13, -10.45, -10.06, -9.75, -11.16, -12.68, -12.83, -13.49, -14.43, -14.97, -14.12, -14.8, -15.09, -14.75, -14.96, -14.4, -13.06, -13.13, -12.98, -13.67, -13.98, -14.27, -14.34, -13.65, -11.55, -10.46, -9.46, -10.38, -11.05, -11.75, -13.72, -13.4, -13.31, -12.42, -11.26, -10.91, -9.14, -9.17, -8.85, -9.7, -8.79, -8.36, -8.81, -9.71, -8.97, -8.53, -7.24, -8.0, -8.14, -7.9, -7.74, -5.5, -5.42, -6.55, -7.28, -9.05, -8.63, -7.57, -7.12, -6.96, -8.85, -9.9, -10.9, -9.29, -9.8, -10.84, -10.32, -9.03, -8.62, -7.07, -6.49, -6.23, -5.67, -3.61, -2.32, -4.16, -3.52, -4.6, -2.85, -2.56, -1.5, -1.84, -1.12, -0.25, -0.65, -0.84, -0.36, -0.44, -0.9, -1.16, -2.83, -2.86, -2.96, -1.1, -0.31, -1.78, -2.0, -1.66, -1.07, -0.58, -0.78, -0.39, -0.27, -2.48, -4.12, -3.53, -5.6, -3.15, -0.9, -0.57, -1.94, -1.29, -0.84, -0.26, -0.57, -0.85, -0.27, -0.98, -1.58, -1.51, -3.4, -2.34, -1.3, -0.52, -0.97, -3.36, -2.24, -2.95, -2.68, -3.02, -0.16, -1.15, -0.42, -0.5, -0.96, -3.12, -3.56, -4.26, -2.73, -2.6, -4.26, -6.17, -1.25, -0.83, -1.54, -1.52, -3.05, -1.68, -1.03, -0.61, -0.4, -1.07, -0.9, -0.28, -0.77, -0.38, -0.73, -1.67, -0.65, -0.64, -1.76, -0.78, -0.13, 0.0, -0.56, -0.71, 0.0, -1.67, -0.71, -3.54, -3.7, -4.3, -3.24, -4.79, -3.31, -2.03, -1.92, -1.47, 0.0, -2.23, -0.5, -0.32, 0.0, -4.31, -5.72, -2.11, -2.41, 0.0, -5.6, -6.65, -10.61, -12.16, -11.51, -8.65, -5.78, -5.42, -5.21, -4.05, -2.14, -3.21, -0.54, -4.7, -6.2, -2.95, -4.77, -4.59, -4.69, -6.35, -6.84, -8.83, -5.91, -3.32, -3.44, -2.39, -3.67, -3.5, -4.39, -2.2, -3.02, -2.55, -5.12, -5.91, -6.88, -8.45, -8.38, -12.99, -11.3, -9.73, -9.37, -9.62, -10.09, -10.32]}}, "core11y": {"labels": ["2016-01-08", "2016-01-15", "2016-01-22", "2016-01-29", "2016-02-05", "2016-02-12", "2016-02-19", "2016-02-26", "2016-03-04", "2016-03-11", "2016-03-18", "2016-03-25", "2016-04-01", "2016-04-08", "2016-04-15", "2016-04-22", "2016-04-29", "2016-05-06", "2016-05-13", "2016-05-20", "2016-05-27", "2016-06-03", "2016-06-10", "2016-06-17", "2016-06-24", "2016-07-01", "2016-07-08", "2016-07-15", "2016-07-22", "2016-07-29", "2016-08-05", "2016-08-12", "2016-08-19", "2016-08-26", "2016-09-02", "2016-09-09", "2016-09-16", "2016-09-23", "2016-09-30", "2016-10-07", "2016-10-14", "2016-10-21", "2016-10-28", "2016-11-04", "2016-11-11", "2016-11-18", "2016-11-25", "2016-12-02", "2016-12-09", "2016-12-16", "2016-12-23", "2016-12-30", "2017-01-06", "2017-01-13", "2017-01-20", "2017-01-27", "2017-02-03", "2017-02-10", "2017-02-17", "2017-02-24", "2017-03-03", "2017-03-10", "2017-03-17", "2017-03-24", "2017-03-31", "2017-04-07", "2017-04-14", "2017-04-21", "2017-04-28", "2017-05-05", "2017-05-12", "2017-05-19", "2017-05-26", "2017-06-02", "2017-06-09", "2017-06-16", "2017-06-23", "2017-06-30", "2017-07-07", "2017-07-14", "2017-07-21", "2017-07-28", "2017-08-04", "2017-08-11", "2017-08-18", "2017-08-25", "2017-09-01", "2017-09-08", "2017-09-15", "2017-09-22", "2017-09-29", "2017-10-06", "2017-10-13", "2017-10-20", "2017-10-27", "2017-11-03", "2017-11-10", "2017-11-17", "2017-11-24", "2017-12-01", "2017-12-08", "2017-12-15", "2017-12-22", "2017-12-29", "2018-01-05", "2018-01-12", "2018-01-19", "2018-01-26", "2018-02-02", "2018-02-09", "2018-02-16", "2018-02-23", "2018-03-02", "2018-03-09", "2018-03-16", "2018-03-23", "2018-03-30", "2018-04-06", "2018-04-13", "2018-04-20", "2018-04-27", "2018-05-04", "2018-05-11", "2018-05-18", "2018-05-25", "2018-06-01", "2018-06-08", "2018-06-15", "2018-06-22", "2018-06-29", "2018-07-06", "2018-07-13", "2018-07-20", "2018-07-27", "2018-08-03", "2018-08-10", "2018-08-17", "2018-08-24", "2018-08-31", "2018-09-07", "2018-09-14", "2018-09-21", "2018-09-28", "2018-10-05", "2018-10-12", "2018-10-19", "2018-10-26", "2018-11-02", "2018-11-09", "2018-11-16", "2018-11-23", "2018-11-30", "2018-12-07", "2018-12-14", "2018-12-21", "2018-12-28", "2019-01-04", "2019-01-11", "2019-01-18", "2019-01-25", "2019-02-01", "2019-02-08", "2019-02-15", "2019-02-22", "2019-03-01", "2019-03-08", "2019-03-15", "2019-03-22", "2019-03-29", "2019-04-05", "2019-04-12", "2019-04-19", "2019-04-26", "2019-05-03", "2019-05-10", "2019-05-17", "2019-05-24", "2019-05-31", "2019-06-07", "2019-06-14", "2019-06-21", "2019-06-28", "2019-07-05", "2019-07-12", "2019-07-19", "2019-07-26", "2019-08-02", "2019-08-09", "2019-08-16", "2019-08-23", "2019-08-30", "2019-09-06", "2019-09-13", "2019-09-20", "2019-09-27", "2019-10-04", "2019-10-11", "2019-10-18", "2019-10-25", "2019-11-01", "2019-11-08", "2019-11-15", "2019-11-22", "2019-11-29", "2019-12-06", "2019-12-13", "2019-12-20", "2019-12-27", "2020-01-03", "2020-01-10", "2020-01-17", "2020-01-24", "2020-01-31", "2020-02-07", "2020-02-14", "2020-02-21", "2020-02-28", "2020-03-06", "2020-03-13", "2020-03-20", "2020-03-27", "2020-04-03", "2020-04-10", "2020-04-17", "2020-04-24", "2020-05-01", "2020-05-08", "2020-05-15", "2020-05-22", "2020-05-29", "2020-06-05", "2020-06-12", "2020-06-19", "2020-06-26", "2020-07-03", "2020-07-10", "2020-07-17", "2020-07-24", "2020-07-31", "2020-08-07", "2020-08-14", "2020-08-21", "2020-08-28", "2020-09-04", "2020-09-11", "2020-09-18", "2020-09-25", "2020-10-02", "2020-10-09", "2020-10-16", "2020-10-23", "2020-10-30", "2020-11-06", "2020-11-13", "2020-11-20", "2020-11-27", "2020-12-04", "2020-12-11", "2020-12-18", "2020-12-25", "2021-01-01", "2021-01-08", "2021-01-15", "2021-01-22", "2021-01-29", "2021-02-05", "2021-02-12", "2021-02-19", "2021-02-26", "2021-03-05", "2021-03-12", "2021-03-19", "2021-03-26", "2021-04-02", "2021-04-09", "2021-04-16", "2021-04-23", "2021-04-30", "2021-05-07", "2021-05-14", "2021-05-21", "2021-05-28", "2021-06-04", "2021-06-11", "2021-06-18", "2021-06-25", "2021-07-02", "2021-07-09", "2021-07-16", "2021-07-23", "2021-07-30", "2021-08-06", "2021-08-13", "2021-08-20", "2021-08-27", "2021-09-03", "2021-09-10", "2021-09-17", "2021-09-24", "2021-10-01", "2021-10-08", "2021-10-15", "2021-10-22", "2021-10-29", "2021-11-05", "2021-11-12", "2021-11-19", "2021-11-26", "2021-12-03", "2021-12-10", "2021-12-17", "2021-12-24", "2021-12-31", "2022-01-07", "2022-01-14", "2022-01-21", "2022-01-28", "2022-02-04", "2022-02-11", "2022-02-18", "2022-02-25", "2022-03-04", "2022-03-11", "2022-03-18", "2022-03-25", "2022-04-01", "2022-04-08", "2022-04-15", "2022-04-22", "2022-04-29", "2022-05-06", "2022-05-13", "2022-05-20", "2022-05-27", "2022-06-03", "2022-06-10", "2022-06-17", "2022-06-24", "2022-07-01", "2022-07-08", "2022-07-15", "2022-07-22", "2022-07-29", "2022-08-05", "2022-08-12", "2022-08-19", "2022-08-26", "2022-09-02", "2022-09-09", "2022-09-16", "2022-09-23", "2022-09-30", "2022-10-07", "2022-10-14", "2022-10-21", "2022-10-28", "2022-11-04", "2022-11-11", "2022-11-18", "2022-11-25", "2022-12-02", "2022-12-09", "2022-12-16", "2022-12-23", "2022-12-30", "2023-01-06", "2023-01-13", "2023-01-20", "2023-01-27", "2023-02-03", "2023-02-10", "2023-02-17", "2023-02-24", "2023-03-03", "2023-03-10", "2023-03-17", "2023-03-24", "2023-03-31", "2023-04-07", "2023-04-14", "2023-04-21", "2023-04-28", "2023-05-05", "2023-05-12", "2023-05-19", "2023-05-26", "2023-06-02", "2023-06-09", "2023-06-16", "2023-06-23", "2023-06-30", "2023-07-07", "2023-07-14", "2023-07-21", "2023-07-28", "2023-08-04", "2023-08-11", "2023-08-18", "2023-08-25", "2023-09-01", "2023-09-08", "2023-09-15", "2023-09-22", "2023-09-29", "2023-10-06", "2023-10-13", "2023-10-20", "2023-10-27", "2023-11-03", "2023-11-10", "2023-11-17", "2023-11-24", "2023-12-01", "2023-12-08", "2023-12-15", "2023-12-22", "2023-12-29", "2024-01-05", "2024-01-12", "2024-01-19", "2024-01-26", "2024-02-02", "2024-02-09", "2024-02-16", "2024-02-23", "2024-03-01", "2024-03-08", "2024-03-15", "2024-03-22", "2024-03-29", "2024-04-05", "2024-04-12", "2024-04-19", "2024-04-26", "2024-05-03", "2024-05-10", "2024-05-17", "2024-05-24", "2024-05-31", "2024-06-07", "2024-06-14", "2024-06-21", "2024-06-28", "2024-07-05", "2024-07-12", "2024-07-19", "2024-07-26", "2024-08-02", "2024-08-09", "2024-08-16", "2024-08-23", "2024-08-30", "2024-09-06", "2024-09-13", "2024-09-20", "2024-09-27", "2024-10-04", "2024-10-11", "2024-10-18", "2024-10-25", "2024-11-01", "2024-11-08", "2024-11-15", "2024-11-22", "2024-11-29", "2024-12-06", "2024-12-13", "2024-12-20", "2024-12-27", "2025-01-03", "2025-01-10", "2025-01-17", "2025-01-24", "2025-01-31", "2025-02-07", "2025-02-14", "2025-02-21", "2025-02-28", "2025-03-07", "2025-03-14", "2025-03-21", "2025-03-28", "2025-04-04", "2025-04-11", "2025-04-18", "2025-04-25", "2025-05-02", "2025-05-09", "2025-05-16", "2025-05-23", "2025-05-30", "2025-06-06", "2025-06-13", "2025-06-20", "2025-06-27", "2025-07-04", "2025-07-11", "2025-07-18", "2025-07-25", "2025-08-01", "2025-08-08", "2025-08-15", "2025-08-22", "2025-08-29", "2025-09-05", "2025-09-12", "2025-09-19", "2025-09-26", "2025-10-03", "2025-10-10", "2025-10-17", "2025-10-24", "2025-10-31", "2025-11-07", "2025-11-14", "2025-11-21", "2025-11-28", "2025-12-05", "2025-12-12", "2025-12-19", "2025-12-26", "2026-01-02", "2026-01-09", "2026-01-16", "2026-01-23", "2026-01-30", "2026-02-06", "2026-02-13", "2026-02-20", "2026-02-27", "2026-03-06", "2026-03-13", "2026-03-20", "2026-03-27", "2026-04-03", "2026-04-10", "2026-04-17", "2026-04-24", "2026-05-01", "2026-05-08", "2026-05-15", "2026-05-22", "2026-05-29", "2026-06-05", "2026-06-12", "2026-06-19", "2026-06-26", "2026-07-03", "2026-07-10", "2026-07-17", "2026-07-24", "2026-07-31", "2026-08-07", "2026-08-14", "2026-08-21", "2026-08-28", "2026-09-04", "2026-09-11", "2026-09-18", "2026-09-25", "2026-10-02", "2026-10-09", "2026-10-16", "2026-10-23", "2026-10-30", "2026-11-06", "2026-11-13", "2026-11-20", "2026-11-27", "2026-12-04", "2026-12-11", "2026-12-18", "2026-12-25", "2027-01-01"], "net50": [98.25, 97.18, 98.31, 99.31, 100.4, 102.51, 102.5, 102.41, 103.18, 102.47, 103.13, 102.14, 102.82, 103.3, 103.85, 103.61, 105.53, 105.0, 104.85, 103.88, 103.21, 104.81, 106.08, 106.32, 106.23, 109.19, 110.98, 108.51, 108.55, 109.82, 108.74, 109.39, 109.23, 108.31, 108.97, 107.46, 106.97, 109.05, 108.93, 107.12, 105.93, 106.88, 106.3, 105.04, 104.34, 104.48, 105.27, 104.47, 106.36, 106.03, 106.2, 105.91, 107.66, 108.36, 108.41, 109.03, 109.71, 110.78, 111.81, 112.67, 112.38, 111.67, 112.98, 112.89, 113.48, 112.98, 112.89, 113.85, 115.01, 115.36, 116.14, 116.75, 118.52, 119.81, 118.35, 117.8, 118.83, 117.26, 116.33, 118.84, 120.0, 119.76, 119.65, 118.4, 118.57, 119.45, 120.95, 120.8, 121.37, 120.89, 120.77, 121.31, 122.94, 122.65, 123.2, 124.17, 123.88, 124.58, 125.77, 124.91, 124.32, 125.38, 125.82, 126.83, 129.6, 131.22, 131.69, 134.13, 129.45, 124.26, 129.61, 129.74, 127.65, 130.86, 129.76, 125.12, 126.68, 124.69, 126.53, 126.64, 127.17, 127.11, 128.6, 127.65, 128.63, 128.72, 129.69, 129.65, 128.92, 127.85, 129.04, 129.95, 129.55, 129.65, 130.18, 129.99, 130.11, 131.18, 131.88, 130.48, 131.41, 131.83, 131.6, 130.11, 126.88, 126.86, 123.76, 125.3, 125.61, 125.15, 123.82, 125.69, 125.86, 125.62, 124.55, 125.52, 126.0, 126.12, 125.82, 126.69, 127.82, 128.18, 128.73, 129.02, 126.85, 126.88, 128.17, 128.78, 128.72, 129.28, 129.22, 129.27, 130.49, 130.59, 128.9, 128.41, 127.4, 125.74, 126.76, 126.87, 128.84, 129.45, 129.71, 130.12, 130.13, 130.76, 130.94, 133.44, 135.57, 135.45, 136.73, 136.2, 132.9, 135.2, 134.72, 136.13, 133.95, 133.92, 134.37, 135.54, 132.45, 133.69, 133.96, 134.46, 134.58, 135.58, 137.12, 138.26, 138.77, 140.04, 141.83, 141.51, 140.16, 141.83, 143.18, 144.56, 138.65, 145.89, 135.12, 131.3, 139.83, 140.06, 142.79, 143.63, 145.25, 143.43, 143.86, 145.19, 145.49, 145.86, 145.68, 145.56, 147.61, 147.15, 149.63, 152.15, 152.79, 155.91, 159.51, 162.64, 159.66, 160.64, 163.09, 160.09, 157.78, 157.64, 155.12, 156.69, 161.53, 160.69, 160.86, 154.72, 163.01, 164.02, 164.26, 165.93, 170.32, 169.54, 171.69, 172.04, 175.29, 180.84, 177.26, 180.45, 175.08, 181.06, 183.26, 181.31, 175.3, 176.11, 178.17, 177.82, 178.76, 180.46, 182.94, 186.01, 185.72, 184.85, 188.51, 186.19, 186.05, 188.86, 190.2, 190.19, 184.99, 188.47, 189.81, 189.85, 188.98, 191.14, 190.81, 190.31, 191.32, 189.87, 193.47, 194.74, 192.21, 191.04, 191.52, 189.32, 190.05, 193.09, 195.04, 196.81, 200.16, 200.52, 200.83, 196.08, 194.48, 197.53, 195.78, 198.46, 199.39, 195.67, 196.17, 190.73, 190.44, 192.14, 191.71, 191.92, 192.32, 194.44, 192.13, 192.4, 193.93, 193.25, 192.68, 192.38, 188.58, 185.09, 184.47, 181.91, 182.65, 184.65, 183.96, 182.88, 180.29, 181.01, 180.76, 178.77, 177.9, 179.1, 181.14, 180.92, 183.73, 181.61, 178.77, 176.02, 176.37, 174.15, 172.2, 171.45, 172.81, 171.46, 171.58, 172.51, 172.39, 175.64, 174.95, 175.71, 177.12, 174.64, 173.1, 173.57, 173.52, 177.51, 181.6, 181.61, 182.69, 180.34, 179.01, 177.67, 173.64, 177.04, 175.3, 178.26, 179.64, 181.97, 182.87, 184.43, 183.44, 184.23, 184.98, 184.42, 184.16, 183.49, 185.18, 185.94, 188.14, 185.14, 186.69, 185.34, 189.66, 190.41, 192.17, 188.05, 186.6, 183.08, 185.04, 189.03, 187.09, 187.28, 183.43, 181.41, 181.2, 183.37, 181.52, 179.61, 184.5, 183.52, 186.47, 187.82, 190.73, 189.64, 193.97, 195.86, 196.57, 192.95, 195.21, 195.55, 196.76, 199.15, 200.49, 199.45, 202.23, 204.82, 205.92, 205.21, 208.65, 209.85, 210.67, 209.61, 206.06, 208.79, 208.2, 212.11, 215.71, 213.49, 212.58, 213.07, 216.51, 216.98, 216.95, 221.68, 223.11, 219.32, 217.58, 216.97, 216.53, 223.34, 225.03, 224.46, 220.75, 226.95, 228.78, 230.33, 230.25, 231.4, 234.18, 233.75, 231.6, 235.14, 227.48, 234.69, 234.65, 235.63, 235.36, 231.72, 232.54, 231.87, 231.28, 235.08, 238.97, 238.95, 240.92, 244.11, 243.89, 239.78, 237.93, 238.12, 239.69, 241.0, 235.76, 242.68, 247.08, 248.64, 247.35, 250.06, 247.23, 251.86, 251.1, 252.47, 255.88, 253.13, 253.57, 257.07, 257.27, 257.32, 258.63, 256.19, 261.82, 261.08, 261.67, 262.51, 267.1, 272.28, 275.14, 277.42, 284.55, 286.24, 298.91, 297.63, 296.67, 292.92, 296.15, 292.26, 300.43, 300.73, 302.05, 303.73, 312.24, 308.03, 317.43, 320.63, 332.79, 332.01, 337.67, 344.26, 349.86, 359.03, 341.07, 335.17, 320.92, 319.24, 326.48, 337.37, 347.37, 345.13, 346.44, 362.68, 356.34, 358.21, 368.49, 353.62, 358.82, 365.8, 353.54, 354.02, 357.22, 347.5, 345.69, 345.83, 358.96, 362.96, 363.93, 362.19, 364.0, 361.14, 360.85, 365.02, 363.56, 363.79, 352.08, 349.13, 345.54, 340.59, 339.96, 322.85, 333.08, 338.26, 336.77, 335.61, 334.58, 332.76], "net70": [97.43, 96.1, 97.37, 98.3, 99.36, 101.12, 100.96, 100.84, 101.32, 100.64, 101.29, 100.48, 101.15, 101.57, 101.95, 100.96, 102.52, 102.0, 101.6, 100.4, 99.99, 101.84, 102.98, 103.4, 103.45, 106.55, 108.42, 106.26, 106.32, 107.57, 106.44, 107.31, 107.16, 106.16, 106.86, 105.21, 104.62, 107.01, 107.04, 105.34, 103.62, 104.69, 103.97, 102.32, 102.64, 102.84, 103.97, 102.73, 105.48, 105.27, 105.54, 104.7, 106.92, 107.52, 107.55, 108.63, 109.16, 110.01, 111.38, 112.37, 112.37, 112.26, 113.5, 113.09, 113.83, 113.29, 112.5, 113.83, 115.74, 116.69, 117.55, 118.08, 120.05, 121.65, 119.77, 119.09, 120.52, 118.78, 117.9, 121.35, 122.68, 122.24, 122.27, 120.14, 120.42, 121.66, 123.09, 122.36, 123.48, 123.17, 123.19, 124.08, 125.86, 125.62, 126.32, 127.56, 126.93, 127.86, 129.62, 128.0, 127.75, 129.19, 129.44, 130.1, 133.71, 135.66, 136.49, 139.43, 133.68, 127.44, 134.04, 134.29, 131.73, 136.09, 134.69, 127.78, 129.92, 127.16, 129.35, 129.61, 130.3, 129.93, 131.96, 129.96, 131.14, 131.34, 132.55, 132.87, 131.85, 130.39, 131.93, 133.44, 133.22, 133.31, 134.06, 133.88, 133.92, 135.28, 136.52, 134.52, 135.67, 135.92, 136.11, 133.67, 129.32, 129.27, 124.98, 127.84, 128.22, 127.83, 126.17, 128.34, 128.44, 128.23, 127.64, 128.55, 128.73, 128.61, 128.06, 129.25, 130.37, 130.84, 131.12, 131.35, 128.66, 128.81, 130.11, 130.97, 130.63, 131.14, 130.98, 131.16, 132.38, 132.78, 130.41, 129.5, 128.26, 126.47, 126.84, 126.84, 129.2, 130.07, 130.1, 130.71, 130.68, 131.34, 131.33, 133.93, 136.63, 136.33, 137.81, 136.7, 132.54, 135.56, 134.86, 136.6, 134.15, 134.06, 134.66, 136.1, 132.57, 134.1, 134.38, 134.95, 134.97, 136.35, 138.3, 139.53, 139.77, 141.46, 143.81, 143.16, 140.76, 143.36, 145.12, 145.93, 138.42, 147.15, 134.95, 131.82, 141.22, 141.3, 144.27, 145.2, 147.3, 145.42, 145.63, 147.32, 147.43, 147.54, 146.49, 147.53, 149.46, 149.94, 152.18, 155.11, 155.47, 159.04, 163.54, 167.28, 163.38, 164.43, 166.96, 163.41, 160.62, 160.12, 157.65, 159.51, 165.63, 164.35, 165.05, 157.22, 168.45, 170.5, 170.97, 174.14, 180.49, 179.15, 180.8, 181.51, 186.09, 195.72, 190.45, 194.75, 186.79, 195.19, 197.74, 195.47, 187.38, 187.71, 190.26, 190.34, 191.65, 194.11, 197.86, 201.12, 200.45, 198.95, 202.49, 199.19, 198.85, 202.07, 203.52, 203.45, 197.74, 202.14, 203.09, 203.18, 202.11, 205.17, 203.99, 204.72, 205.71, 204.35, 208.08, 210.25, 206.84, 205.16, 205.4, 200.77, 201.3, 205.0, 207.7, 210.74, 215.52, 215.2, 216.54, 210.6, 208.78, 212.76, 210.1, 213.3, 214.4, 208.47, 208.44, 200.23, 199.91, 202.43, 201.94, 201.85, 202.42, 204.01, 203.18, 202.26, 204.38, 202.68, 202.21, 201.54, 196.95, 192.23, 191.68, 188.78, 189.94, 191.21, 190.5, 189.66, 187.68, 188.18, 187.95, 185.72, 184.57, 185.74, 187.52, 187.78, 190.1, 188.52, 185.57, 183.71, 183.65, 181.92, 180.19, 179.72, 180.21, 179.26, 180.05, 180.83, 180.14, 183.82, 183.05, 183.72, 184.64, 182.05, 179.79, 180.52, 180.64, 185.48, 190.69, 191.43, 192.88, 189.59, 188.2, 186.68, 182.06, 186.09, 184.32, 187.68, 189.37, 191.83, 192.41, 195.04, 193.96, 194.7, 195.68, 195.09, 196.0, 195.52, 197.84, 199.26, 202.15, 197.77, 199.93, 198.61, 204.11, 204.48, 206.79, 201.16, 199.07, 194.58, 197.0, 201.99, 199.45, 199.55, 194.48, 192.71, 193.3, 194.75, 191.84, 189.03, 195.57, 194.75, 198.67, 200.37, 203.8, 203.06, 207.62, 209.88, 210.7, 206.12, 208.95, 209.98, 211.3, 214.28, 216.13, 215.05, 218.34, 221.17, 221.47, 220.39, 224.85, 225.54, 225.6, 224.01, 218.54, 222.66, 221.99, 226.63, 230.97, 228.58, 227.33, 228.31, 232.94, 233.38, 233.36, 239.16, 240.67, 235.61, 232.95, 231.29, 230.88, 239.64, 241.62, 240.95, 235.51, 243.91, 246.78, 248.74, 248.51, 249.71, 253.34, 253.11, 250.85, 255.13, 246.36, 254.92, 254.25, 255.8, 255.88, 251.65, 252.78, 251.51, 250.46, 254.98, 259.93, 259.48, 261.7, 265.94, 265.02, 258.71, 256.98, 257.47, 259.3, 259.73, 252.83, 262.5, 268.17, 270.57, 269.35, 272.75, 268.48, 275.25, 273.89, 275.41, 279.61, 275.6, 276.23, 280.5, 280.79, 280.3, 282.32, 277.76, 286.02, 285.39, 285.48, 285.48, 290.71, 298.51, 302.6, 304.77, 315.28, 316.31, 334.35, 333.59, 334.68, 328.22, 333.29, 326.61, 336.49, 339.07, 340.05, 342.54, 354.82, 352.43, 366.76, 372.75, 391.9, 391.96, 399.41, 411.42, 421.52, 435.94, 403.97, 395.1, 378.94, 374.66, 385.7, 404.27, 420.36, 417.01, 420.14, 445.1, 436.22, 439.57, 456.4, 426.02, 439.6, 455.68, 432.38, 428.37, 434.37, 416.94, 414.06, 414.58, 433.13, 438.22, 436.75, 435.5, 438.02, 434.78, 435.12, 444.29, 444.99, 444.03, 422.46, 418.64, 412.89, 402.28, 405.37, 378.48, 394.7, 401.27, 399.72, 399.02, 399.17, 397.38], "taa": [96.33, 94.61, 96.17, 97.21, 98.32, 99.95, 99.68, 99.4, 99.79, 98.98, 99.71, 98.72, 99.38, 100.1, 100.36, 99.22, 101.23, 100.59, 100.32, 99.05, 98.38, 100.34, 101.48, 101.93, 102.0, 105.16, 107.1, 104.27, 104.36, 106.18, 104.85, 105.87, 105.68, 104.67, 105.28, 103.49, 103.09, 105.49, 105.76, 104.44, 102.49, 103.59, 102.67, 100.52, 101.4, 101.78, 103.32, 101.93, 105.0, 105.0, 105.3, 104.24, 106.53, 107.04, 106.94, 108.39, 108.66, 109.47, 111.02, 111.84, 111.95, 112.25, 113.79, 113.4, 114.12, 113.12, 111.97, 113.65, 116.25, 118.02, 119.48, 119.67, 122.14, 123.74, 121.42, 120.42, 122.23, 120.38, 119.39, 123.68, 125.04, 123.98, 123.99, 120.84, 121.5, 123.14, 124.31, 123.15, 124.66, 124.44, 124.59, 125.57, 127.33, 127.28, 128.22, 129.72, 128.87, 129.81, 131.95, 129.68, 129.6, 131.14, 131.12, 131.94, 135.96, 137.96, 138.8, 141.99, 135.65, 128.84, 136.15, 136.92, 134.19, 139.25, 137.72, 129.3, 131.65, 128.26, 131.01, 131.44, 132.27, 131.87, 134.13, 131.84, 133.23, 133.59, 135.04, 135.47, 134.3, 132.51, 134.4, 136.41, 136.32, 136.47, 137.46, 137.17, 137.37, 138.94, 140.72, 138.15, 139.7, 140.03, 140.44, 137.3, 132.14, 131.78, 126.63, 129.86, 130.58, 129.88, 127.4, 130.46, 130.09, 129.88, 128.72, 129.63, 129.63, 129.36, 128.57, 129.94, 130.99, 131.26, 131.47, 131.78, 128.83, 129.25, 130.4, 131.49, 131.0, 131.45, 131.29, 131.64, 132.89, 133.49, 130.41, 129.33, 127.74, 125.55, 125.51, 125.47, 127.93, 128.84, 128.84, 129.55, 129.36, 130.16, 129.91, 132.82, 136.06, 135.9, 137.22, 136.6, 132.57, 135.43, 134.56, 136.48, 133.85, 133.74, 134.26, 135.82, 131.77, 133.44, 133.8, 134.29, 134.35, 135.85, 138.02, 139.17, 139.11, 141.13, 143.73, 142.96, 139.84, 143.07, 145.12, 145.65, 137.02, 147.44, 135.4, 133.8, 143.19, 143.52, 145.49, 146.13, 148.91, 146.76, 147.28, 149.54, 149.58, 149.29, 146.39, 149.12, 151.26, 152.42, 154.42, 157.94, 157.75, 162.1, 167.55, 171.21, 165.95, 167.73, 170.0, 165.88, 162.16, 161.34, 159.44, 161.04, 168.12, 166.86, 167.76, 158.96, 171.7, 173.98, 174.79, 179.43, 186.96, 185.31, 186.91, 187.88, 193.34, 205.48, 199.39, 204.92, 195.64, 205.95, 209.01, 206.68, 197.05, 197.58, 199.85, 199.95, 201.26, 204.38, 208.52, 212.17, 211.32, 209.27, 212.87, 208.45, 207.42, 211.24, 213.22, 213.33, 207.95, 213.03, 213.72, 212.69, 211.56, 214.89, 212.99, 214.89, 215.79, 213.92, 217.95, 220.33, 216.82, 215.35, 215.74, 209.74, 210.39, 214.8, 217.71, 221.71, 227.01, 225.72, 227.76, 221.37, 218.77, 223.64, 219.67, 223.67, 224.41, 217.62, 217.53, 206.09, 205.83, 209.61, 208.27, 207.56, 208.23, 208.31, 207.32, 206.96, 208.87, 207.22, 206.26, 205.19, 200.13, 194.96, 194.55, 191.86, 193.49, 194.35, 193.67, 192.91, 191.27, 191.31, 191.19, 188.84, 187.71, 188.85, 190.42, 190.45, 192.25, 191.02, 188.49, 187.14, 186.63, 185.57, 184.15, 183.77, 183.84, 183.34, 183.75, 184.31, 183.34, 186.59, 185.8, 186.42, 186.93, 183.91, 181.2, 182.06, 181.95, 187.32, 193.26, 194.38, 195.86, 192.29, 190.69, 189.06, 183.99, 188.43, 186.75, 190.01, 191.88, 194.55, 194.91, 198.19, 197.05, 197.71, 198.63, 197.92, 199.77, 199.28, 200.49, 201.72, 204.92, 200.54, 202.51, 200.66, 206.9, 206.96, 209.7, 203.31, 201.04, 196.17, 198.77, 204.35, 201.64, 201.66, 195.77, 194.72, 195.81, 196.28, 192.4, 189.01, 196.25, 195.63, 199.54, 201.26, 204.74, 204.51, 209.67, 211.85, 212.61, 207.35, 210.87, 213.27, 214.88, 217.79, 220.76, 219.6, 223.12, 226.06, 225.23, 224.07, 229.2, 229.27, 228.23, 226.16, 218.88, 224.38, 223.98, 228.56, 233.03, 231.2, 229.78, 231.32, 236.26, 236.8, 236.78, 242.84, 244.06, 237.88, 234.48, 230.66, 230.69, 240.44, 242.63, 242.16, 234.52, 243.56, 247.02, 249.35, 249.04, 250.49, 254.0, 253.64, 251.17, 256.52, 247.52, 255.79, 255.42, 257.71, 257.84, 253.32, 254.66, 252.88, 251.7, 256.4, 261.49, 260.78, 263.06, 267.76, 266.48, 259.4, 257.88, 257.96, 259.78, 259.86, 250.33, 262.65, 268.84, 271.96, 271.49, 275.04, 271.23, 278.77, 277.2, 279.41, 283.23, 278.92, 280.64, 284.39, 284.7, 283.81, 285.93, 280.75, 290.03, 289.66, 289.36, 288.48, 293.38, 302.07, 306.23, 308.03, 319.4, 319.59, 338.92, 339.13, 341.76, 333.92, 339.93, 331.63, 342.68, 346.58, 347.55, 350.34, 364.35, 362.18, 377.82, 384.52, 405.39, 406.12, 414.49, 429.5, 441.57, 458.74, 418.84, 409.44, 393.57, 388.68, 400.38, 424.79, 445.56, 441.42, 445.86, 475.54, 466.04, 470.37, 491.13, 464.7, 479.71, 496.0, 472.75, 471.15, 478.79, 457.99, 453.3, 453.85, 472.4, 479.01, 474.17, 474.84, 478.92, 476.34, 475.87, 488.35, 491.72, 488.38, 460.75, 458.58, 453.43, 436.06, 444.32, 411.67, 432.2, 440.17, 438.97, 438.47, 439.11, 438.25], "mac": [100.31, 99.99, 100.62, 101.59, 102.41, 104.72, 104.99, 105.11, 106.25, 105.72, 106.32, 105.3, 106.1, 106.42, 107.25, 108.01, 110.04, 109.23, 109.13, 108.76, 108.67, 110.03, 111.43, 111.45, 111.18, 113.98, 115.54, 113.47, 113.41, 114.19, 113.49, 113.87, 113.89, 112.96, 113.62, 112.76, 112.44, 113.79, 113.57, 111.56, 111.27, 111.94, 111.75, 111.42, 109.58, 109.62, 109.66, 109.31, 110.08, 109.43, 109.54, 109.95, 111.25, 111.94, 112.03, 111.84, 112.93, 114.0, 114.53, 115.58, 115.08, 113.22, 114.2, 114.26, 114.84, 114.8, 115.78, 116.07, 116.06, 114.96, 114.87, 116.02, 116.91, 118.03, 117.3, 117.19, 117.36, 116.25, 115.27, 116.19, 116.91, 117.14, 116.72, 117.14, 116.87, 117.26, 119.25, 120.02, 119.51, 118.66, 118.17, 118.29, 119.7, 119.38, 119.57, 119.97, 120.03, 120.37, 120.67, 120.91, 119.91, 120.49, 121.47, 122.63, 124.27, 125.54, 125.9, 127.85, 124.71, 120.51, 124.2, 123.96, 122.43, 123.86, 122.93, 121.63, 122.24, 121.19, 122.25, 122.25, 122.39, 122.58, 123.53, 123.02, 123.42, 123.17, 123.61, 123.41, 123.01, 122.64, 122.98, 122.66, 122.03, 122.2, 122.33, 121.98, 122.24, 122.89, 122.72, 122.0, 122.51, 123.05, 122.77, 122.52, 120.76, 120.92, 119.29, 119.73, 119.71, 119.89, 119.93, 120.29, 120.8, 120.46, 119.85, 120.88, 121.35, 121.49, 121.44, 122.1, 123.12, 123.34, 124.53, 125.02, 123.41, 123.0, 124.34, 124.48, 124.46, 125.07, 125.25, 125.0, 125.86, 125.53, 124.76, 124.52, 123.97, 123.09, 124.65, 124.92, 126.57, 126.98, 127.18, 127.36, 127.75, 128.03, 129.01, 131.38, 133.13, 133.07, 134.18, 133.28, 130.58, 132.48, 132.49, 133.66, 131.58, 131.4, 131.86, 132.47, 130.25, 131.24, 131.19, 131.8, 132.04, 132.89, 133.86, 135.09, 136.08, 136.56, 137.37, 136.53, 135.37, 135.01, 135.69, 138.21, 134.88, 140.14, 132.81, 130.62, 136.25, 137.33, 139.08, 140.51, 141.57, 139.59, 139.77, 140.68, 140.72, 141.3, 142.89, 140.89, 142.94, 141.38, 144.42, 146.37, 147.55, 150.31, 153.2, 156.29, 154.42, 154.98, 157.84, 155.15, 153.61, 154.26, 150.8, 152.71, 154.94, 154.42, 153.93, 151.05, 155.31, 154.94, 154.55, 153.7, 155.6, 155.5, 158.11, 157.91, 159.47, 159.72, 158.23, 159.66, 157.53, 160.53, 162.24, 160.9, 157.98, 158.84, 161.15, 160.12, 161.1, 161.79, 163.09, 165.12, 165.11, 165.23, 168.75, 167.8, 168.17, 170.25, 171.08, 170.85, 165.56, 167.96, 169.45, 169.95, 169.44, 170.62, 170.96, 169.1, 170.03, 169.44, 171.83, 172.29, 170.2, 169.11, 169.6, 169.26, 169.94, 171.96, 173.41, 173.85, 176.16, 177.44, 176.85, 172.95, 171.84, 173.26, 173.1, 174.36, 175.22, 173.68, 174.43, 173.8, 173.04, 173.74, 175.33, 176.62, 176.76, 182.83, 180.66, 179.05, 181.4, 180.07, 180.62, 181.83, 178.82, 176.94, 176.81, 174.67, 172.61, 176.51, 175.35, 173.64, 170.49, 173.1, 172.85, 171.49, 171.18, 171.53, 172.8, 172.42, 175.23, 172.16, 168.98, 165.46, 166.11, 163.24, 161.37, 160.56, 161.94, 161.16, 161.54, 162.83, 163.22, 167.11, 166.42, 167.32, 169.97, 168.54, 168.19, 167.15, 166.74, 171.01, 173.67, 172.68, 173.53, 172.45, 170.84, 169.63, 166.71, 169.07, 167.7, 171.56, 172.39, 174.05, 175.94, 175.15, 174.19, 175.41, 175.75, 175.51, 173.16, 171.64, 173.4, 173.75, 175.04, 173.46, 174.95, 173.85, 176.78, 177.88, 178.68, 176.67, 175.81, 173.6, 175.13, 177.96, 176.67, 176.9, 174.81, 172.14, 170.98, 174.64, 174.08, 173.53, 176.45, 175.07, 177.22, 178.26, 181.01, 179.51, 183.36, 184.93, 185.67, 183.16, 184.54, 183.32, 183.58, 185.9, 184.41, 183.49, 185.51, 187.14, 189.52, 189.08, 191.21, 193.18, 195.17, 194.82, 194.67, 194.92, 194.21, 196.99, 199.55, 197.0, 196.57, 195.92, 198.3, 198.64, 198.4, 202.54, 204.36, 202.76, 202.34, 206.8, 205.22, 209.25, 210.41, 209.4, 209.88, 214.02, 214.69, 215.78, 216.16, 217.05, 218.04, 218.14, 215.88, 217.27, 212.28, 218.14, 217.22, 216.78, 216.8, 214.34, 214.65, 215.41, 215.47, 218.46, 221.04, 221.36, 222.86, 224.89, 225.4, 222.95, 220.63, 220.89, 222.16, 224.23, 222.07, 225.3, 229.08, 228.69, 226.23, 228.02, 224.87, 227.75, 227.72, 228.27, 232.04, 230.99, 230.08, 233.37, 233.08, 233.38, 234.57, 233.43, 236.07, 235.41, 237.0, 238.28, 241.18, 243.58, 244.57, 246.42, 248.93, 249.12, 255.13, 255.21, 253.06, 251.94, 253.18, 252.13, 257.93, 255.91, 257.38, 258.31, 262.29, 257.48, 261.8, 262.65, 267.99, 266.69, 271.68, 273.45, 275.18, 279.66, 274.96, 270.57, 259.1, 259.04, 264.06, 264.38, 266.03, 265.21, 263.87, 267.27, 265.23, 264.78, 265.28, 259.07, 257.52, 258.22, 253.05, 255.97, 256.33, 253.62, 252.69, 253.5, 261.76, 263.58, 268.05, 265.07, 265.33, 263.77, 263.74, 262.33, 258.33, 261.1, 260.96, 258.09, 255.83, 258.04, 254.26, 246.15, 250.83, 253.59, 252.06, 250.11, 248.96, 247.37], "spy": [95.47, 93.43, 94.78, 96.37, 93.5, 92.84, 95.51, 97.05, 99.71, 100.87, 102.2, 101.57, 103.47, 102.26, 103.9, 104.49, 103.17, 102.87, 102.39, 102.75, 105.13, 105.15, 105.04, 103.8, 102.15, 105.51, 106.88, 108.48, 109.19, 109.13, 109.66, 109.8, 109.84, 109.22, 109.76, 107.2, 107.79, 109.11, 109.27, 108.63, 107.66, 108.1, 107.37, 105.35, 109.33, 110.38, 111.9, 110.98, 114.43, 114.35, 114.69, 113.59, 115.46, 115.37, 115.22, 116.35, 116.54, 117.64, 119.46, 120.3, 121.15, 120.78, 120.97, 119.35, 120.31, 120.04, 118.66, 119.72, 121.51, 122.33, 121.96, 121.62, 123.36, 124.61, 124.23, 124.44, 124.69, 124.01, 124.16, 125.93, 126.61, 126.63, 126.88, 125.2, 124.47, 125.42, 127.1, 126.46, 128.43, 128.56, 129.48, 131.1, 131.4, 132.51, 132.82, 133.2, 133.02, 132.9, 134.19, 136.3, 136.84, 138.06, 138.58, 138.24, 141.64, 143.97, 145.26, 148.46, 142.69, 135.46, 141.48, 142.31, 139.39, 144.46, 142.61, 134.21, 136.86, 135.08, 137.9, 138.66, 138.64, 138.36, 141.91, 141.12, 141.54, 142.3, 144.69, 144.78, 143.53, 141.73, 143.89, 146.07, 146.11, 147.02, 148.16, 147.93, 148.93, 150.21, 151.67, 150.25, 151.97, 153.24, 152.57, 151.05, 144.82, 144.98, 139.25, 142.69, 145.77, 143.65, 138.15, 144.66, 138.32, 136.69, 127.06, 130.78, 133.23, 136.71, 140.65, 140.3, 142.56, 142.77, 146.41, 147.35, 148.02, 144.88, 149.15, 148.06, 149.77, 153.0, 153.84, 153.77, 155.56, 155.89, 152.75, 151.55, 149.93, 145.95, 152.51, 153.36, 156.63, 156.1, 159.01, 160.18, 158.32, 160.9, 155.9, 155.37, 153.89, 151.76, 155.81, 158.79, 160.41, 159.65, 158.11, 157.54, 158.58, 159.48, 161.42, 163.85, 165.35, 166.88, 166.43, 168.23, 168.53, 169.84, 172.51, 173.65, 173.41, 175.19, 178.54, 176.83, 173.05, 178.68, 181.58, 179.37, 159.35, 159.99, 144.86, 123.79, 137.11, 134.28, 150.51, 155.08, 153.09, 153.0, 158.22, 154.88, 159.84, 164.64, 172.77, 164.58, 167.72, 163.05, 169.67, 172.58, 174.82, 174.37, 177.43, 181.81, 183.04, 184.47, 190.51, 186.15, 181.53, 180.4, 179.35, 182.14, 189.23, 189.47, 188.65, 178.15, 191.04, 195.37, 193.86, 198.41, 201.78, 199.85, 202.28, 202.18, 204.85, 208.89, 205.85, 209.78, 202.76, 212.43, 215.13, 213.7, 208.4, 210.19, 215.91, 214.1, 217.67, 220.21, 226.2, 229.37, 229.08, 229.39, 232.04, 228.99, 228.09, 230.9, 232.3, 233.24, 228.83, 235.27, 239.2, 240.19, 237.88, 242.63, 241.84, 244.03, 245.92, 244.51, 248.31, 249.87, 245.66, 244.21, 245.6, 240.25, 242.25, 246.68, 250.69, 254.09, 259.22, 258.52, 259.42, 253.93, 250.86, 260.44, 255.32, 261.28, 263.7, 258.78, 258.02, 243.17, 245.37, 249.12, 244.55, 241.09, 243.04, 239.94, 233.23, 247.57, 252.12, 252.25, 249.27, 243.82, 237.28, 229.46, 229.09, 223.73, 217.0, 231.27, 228.64, 217.09, 204.64, 218.19, 213.24, 217.4, 215.42, 220.99, 230.44, 231.27, 238.89, 236.12, 226.71, 219.39, 227.43, 216.54, 206.65, 200.61, 203.76, 200.86, 210.21, 218.49, 211.37, 223.82, 222.42, 225.96, 228.54, 220.88, 216.25, 216.04, 215.77, 218.96, 224.84, 223.36, 228.89, 232.65, 230.22, 229.78, 223.64, 228.05, 217.74, 220.88, 224.14, 231.87, 231.75, 233.6, 233.46, 235.57, 233.7, 233.11, 237.09, 237.89, 242.36, 243.48, 249.82, 246.27, 251.99, 249.3, 255.4, 257.05, 259.75, 254.0, 253.34, 248.14, 250.11, 256.49, 253.27, 252.93, 245.54, 243.87, 245.04, 246.16, 240.28, 234.28, 247.98, 251.36, 257.17, 259.74, 261.91, 262.53, 268.83, 271.3, 272.25, 268.02, 273.04, 276.33, 279.18, 283.16, 287.08, 286.11, 290.89, 293.76, 293.11, 292.93, 299.47, 300.54, 297.87, 293.52, 284.5, 292.03, 293.77, 299.26, 304.21, 304.2, 303.01, 306.83, 311.87, 313.87, 313.7, 319.71, 322.79, 316.45, 313.83, 307.18, 307.23, 319.52, 324.02, 324.92, 311.48, 323.96, 328.56, 330.42, 331.29, 335.11, 338.01, 334.8, 330.17, 345.87, 338.68, 344.32, 348.39, 351.43, 349.35, 342.95, 345.19, 343.41, 336.76, 346.68, 352.71, 349.14, 348.53, 353.71, 348.05, 344.71, 334.11, 326.51, 328.17, 323.33, 294.01, 310.69, 306.31, 320.41, 329.79, 328.38, 345.75, 336.97, 342.96, 348.63, 347.38, 346.82, 358.86, 364.95, 363.95, 366.26, 371.81, 362.84, 371.86, 375.51, 376.6, 376.45, 377.73, 383.67, 388.41, 387.31, 391.64, 382.16, 388.81, 396.34, 399.16, 392.67, 393.23, 385.68, 399.93, 401.28, 398.98, 399.47, 405.18, 400.99, 407.38, 405.97, 404.54, 406.15, 405.36, 400.15, 404.66, 402.64, 394.65, 388.73, 381.72, 373.2, 385.99, 399.9, 417.96, 420.19, 424.14, 434.13, 435.04, 438.85, 445.23, 434.09, 436.56, 440.63, 430.15, 439.47, 445.47, 438.59, 436.02, 440.8, 456.28, 458.09, 451.83, 453.97, 454.47, 450.98, 450.57, 456.28, 455.27, 460.55, 451.49, 449.55, 447.03, 434.95, 446.24, 408.05, 430.83, 430.68, 417.2, 431.68, 439.3, 436.95]}};
+let calcMode = localStorage.getItem('qv11m_mode') || 'rebalance_total';
+let valChartsReady = false;
+let eqV11Inst = null;
+let ddV11Inst = null;
+let eqCoreInst = null;
 
-window._eqChart = new Chart(document.getElementById('eqChart'), {
-  type: 'line',
-  data: {
-    labels: chartData.labels,
-    datasets: [
-      { label: '통합 Core (50:50 · 상쇄)', data: chartData.net50, borderColor: '#3fb950', borderWidth: 2.3, pointRadius: 0 },
-      { label: '통합 Growth (70:30 · 상쇄)', data: chartData.net70, borderColor: '#58a6ff', borderWidth: 1.7, pointRadius: 0 },
-      { label: '1호 TAA v2.2 (월간)', data: chartData.taa, borderColor: '#e3b341', borderWidth: 1.2, borderDash: [4, 3], pointRadius: 0 },
-      { label: '2호 Macro v1.1 (월간)', data: chartData.mac, borderColor: '#39c5cf', borderWidth: 1.4, borderDash: [2, 2], pointRadius: 0 },
-      { label: 'SPY 단순보유', data: chartData.spy, borderColor: '#8b949e', borderWidth: 1.1, pointRadius: 0 }
-    ]
-  },
-  options: {
-    responsive: true, maintainAspectRatio: false,
-    interaction: { mode: 'index', intersect: false },
-    plugins: {
-      legend: { labels: { color: '#c9d1d9', font: { size: 9.5 }, boxWidth: 11, padding: 6 } },
-      tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}` } }
-    },
-    scales: {
-      x: { ticks: { color: '#8b949e', maxTicksLimit: 10, font: { size: 9 } }, grid: { color: '#262626' } },
-      y: { ticks: { color: '#8b949e', font: { size: 9 } }, grid: { color: '#262626' }, title: { display: true, text: '기준=100', color: '#8b949e', font: { size: 9 } } }
-    }
-  }
-});
-
-function setSplit(mode) {
-  activeSplit = mode;
-  document.getElementById('btn-50').classList.toggle('active', mode === '50');
-  document.getElementById('btn-70').classList.toggle('active', mode === '70');
-  renderOrders();
+function fmtKRW(v) {
+  return '₩' + Math.round(v).toLocaleString('ko-KR');
+}
+function fmtSignedKRW(v) {
+  const s = Math.round(v);
+  return (s >= 0 ? '+' : '-') + '₩' + Math.abs(s).toLocaleString('ko-KR');
 }
 
-function renderOrders() {
-  const cap = Math.max(0, parseFloat(document.getElementById('capInput').value) || 0);
-  const key = activeSplit === '50' ? 'w50' : 'w70';
-  const sorted = [...orderData].sort((a, b) => b[key] - a[key]);
-  const activeItems = sorted.filter(x => x[key] >= 0.1 || x.w_taa >= 0.1 || x.w_mac >= 0.1);
+function loadSavedInputs() {
+  const sIsa = localStorage.getItem('qv11m_isa');
+  const sDb = localStorage.getItem('qv11m_dbmf');
+  const sCt = localStorage.getItem('qv11m_cta');
+  if (sIsa !== null) document.getElementById('inp-isa').value = sIsa;
+  if (sDb !== null) document.getElementById('inp-dbmf').value = sDb;
+  if (sCt !== null) document.getElementById('inp-cta').value = sCt;
+  setMode(calcMode, false);
+}
 
-  let barsHtml = '';
-  let rowsHtml = '';
-  for (const item of activeItems) {
-    const w = item[key];
-    if (w >= 0.1) {
-      const barCls = (item.sym === 'SHY' || item.sym === 'UUP') ? 'w-bar safe' : (item.w_taa < 0.1 ? 'w-bar mac' : 'w-bar');
-      barsHtml += `
-        <div class="w-row">
-          <span class="w-name">${item.sym} · ${item.label}</span>
-          <div class="w-bar-bg"><div class="${barCls}" style="width:${Math.min(100, w).toFixed(1)}%"></div></div>
-          <span class="w-val">${w.toFixed(1)}%</span>
-        </div>`;
-    }
-    const amt = cap * (w / 100.0);
-    const shares = item.price > 0 ? (amt / item.price) : 0;
-    const wCls = w >= 5.0 ? 'pos' : (w >= 0.1 ? 'ok' : 'muted');
-    rowsHtml += `
-      <tr>
-        <td><b>${item.sym}</b></td>
-        <td>${item.price.toFixed(2)}</td>
-        <td class="${item.w_taa > 0 ? '' : 'muted'}">${item.w_taa.toFixed(1)}%</td>
-        <td class="${item.w_mac > 0 ? '' : 'muted'}">${item.w_mac.toFixed(1)}%</td>
-        <td class="${wCls}">${w.toFixed(1)}%</td>
-        <td>$${amt.toLocaleString('en-US', {maximumFractionDigits: 0})}</td>
-        <td>${shares.toFixed(1)}주</td>
-        <td class="clip" title="${item.kr}">${item.kr}</td>
-      </tr>`;
+function setMode(m, doCalc = true) {
+  calcMode = m;
+  localStorage.setItem('qv11m_mode', m);
+  document.getElementById('btn-mode-tot').classList.toggle('active', m === 'rebalance_total');
+  document.getElementById('btn-mode-new').classList.toggle('active', m === 'new_cash');
+  if (doCalc) recalcOrders();
+}
+
+function renderWeightBars() {
+  const sorted = [...LIVE.rows].sort((a, b) => b.tot_w - a.tot_w);
+  let html = '';
+  for (const r of sorted) {
+    const pct = r.tot_w * 100.0;
+    if (pct < 0.1) continue;
+    let barCls = 'w-bar';
+    if (r.venue === 'MERITZ') barCls = 'w-bar mf';
+    else if (r.ticker === 'SHY' || r.ticker === 'UUP') barCls = 'w-bar safe';
+    else if (r.taa_pct === '-') barCls = 'w-bar mac';
+    html += `
+      <div class="w-row">
+        <span class="w-name" title="${r.ticker} · ${r.role}"><b>${r.ticker}</b> · ${r.role}</span>
+        <div class="w-bar-bg"><div class="${barCls}" style="width:${Math.min(100, pct * 2.2).toFixed(1)}%"></div></div>
+        <span class="w-val ${r.venue === 'MERITZ' ? 'pur' : ''}">${pct.toFixed(1)}%</span>
+      </div>`;
   }
-  document.getElementById('weightBars').innerHTML = barsHtml;
-  document.getElementById('orderRows').innerHTML = rowsHtml;
+  document.getElementById('weightBars').innerHTML = html;
+}
+
+function recalcOrders() {
+  const isa = Math.max(0, parseFloat(document.getElementById('inp-isa').value) || 0);
+  const dbCur = Math.max(0, parseFloat(document.getElementById('inp-dbmf').value) || 0);
+  const ctCur = Math.max(0, parseFloat(document.getElementById('inp-cta').value) || 0);
+  const fx = Math.max(500, parseFloat(document.getElementById('inp-fx').value) || LIVE.usdkrw);
+
+  localStorage.setItem('qv11m_isa', isa);
+  localStorage.setItem('qv11m_dbmf', dbCur);
+  localStorage.setItem('qv11m_cta', ctCur);
+
+  const mfCur = dbCur + ctCur;
+  const curTotal = isa + mfCur;
+  const curMfPct = curTotal > 0 ? (mfCur / curTotal * 100.0) : 0.0;
+
+  let targetIsa = isa;
+  let targetMf = mfCur;
+  let totalTarget = curTotal;
+
+  if (calcMode === 'new_cash') {
+    targetIsa = isa;
+    targetMf = isa * 0.25;
+    totalTarget = targetIsa + targetMf;
+  } else {
+    totalTarget = curTotal;
+    targetIsa = totalTarget * 0.80;
+    targetMf = totalTarget * 0.20;
+  }
+
+  const targetDb = targetMf * 0.50;
+  const targetCt = targetMf * 0.50;
+  const diffDb = targetDb - dbCur;
+  const diffCt = targetCt - ctCur;
+  const diffMf = targetMf - mfCur;
+
+  const dbPxKrw = (LIVE.prices['DBMF'] || 0) * fx;
+  const ctPxKrw = (LIVE.prices['CTA'] || 0) * fx;
+  const dbShDiff = dbPxKrw > 0 ? (diffDb / dbPxKrw) : 0;
+  const ctShDiff = ctPxKrw > 0 ? (diffCt / ctPxKrw) : 0;
+
+  document.getElementById('out-total').textContent = fmtKRW(totalTarget);
+  document.getElementById('out-ratio').textContent = `현재 Core ${(100 - curMfPct).toFixed(1)}% : MF ${curMfPct.toFixed(1)}% (합계 ${fmtKRW(curTotal)})`;
+
+  const t1El = document.getElementById('out-tier1');
+  const t1Sub = document.getElementById('out-tier1-sub');
+  if (calcMode === 'new_cash') {
+    if (diffMf > 50000) {
+      t1El.className = 'kpi-val warn';
+      t1El.textContent = `메리츠 신규 입금 ${fmtKRW(diffMf)}`;
+      t1Sub.textContent = `ISA 출금 0원 · 메리츠 목표 20%(${fmtKRW(targetMf)}) 달성`;
+    } else if (Math.abs(curMfPct - 20.0) < 5.0) {
+      t1El.className = 'kpi-val pos';
+      t1El.textContent = 'HOLD (밴드 내 유지)';
+      t1Sub.textContent = `MF 비중 ${curMfPct.toFixed(1)}% (허용 15%~25%) — 이동 불필요`;
+    } else {
+      t1El.className = 'kpi-val ok';
+      t1El.textContent = `메리츠 비중 초과 (${curMfPct.toFixed(1)}%)`;
+      t1Sub.textContent = `한투 ISA 추가 입금 또는 모드 A로 80:20 조정`;
+    }
+  } else {
+    if (Math.abs(curMfPct - 20.0) >= 5.0) {
+      t1El.className = 'kpi-val warn';
+      t1El.textContent = diffMf >= 0 ? `ISA → 메리츠 ${fmtKRW(diffMf)}` : `메리츠 → ISA ${fmtKRW(-diffMf)}`;
+      t1Sub.textContent = `±5%p 밴드 이탈 (현재 MF ${curMfPct.toFixed(1)}% → 목표 20.0%)`;
+    } else {
+      t1El.className = 'kpi-val pos';
+      t1El.textContent = 'HOLD (계좌 이동 없음)';
+      t1Sub.textContent = `현재 MF ${curMfPct.toFixed(1)}% (15%~25% 밴드 내 · 양도세·환전 절감)`;
+    }
+  }
+
+  document.getElementById('out-dbmf-ord').textContent = `${fmtSignedKRW(diffDb)} (${dbShDiff >= 0 ? '+' : ''}${dbShDiff.toFixed(1)}주)`;
+  document.getElementById('out-dbmf-sub').textContent = `목표 ${fmtKRW(targetDb)} ($${(targetDb / fx).toFixed(0)} · $${(LIVE.prices['DBMF'] || 0).toFixed(2)})`;
+
+  document.getElementById('out-cta-ord').textContent = `${fmtSignedKRW(diffCt)} (${ctShDiff >= 0 ? '+' : ''}${ctShDiff.toFixed(1)}주)`;
+  document.getElementById('out-cta-sub').textContent = `목표 ${fmtKRW(targetCt)} ($${(targetCt / fx).toFixed(0)} · $${(LIVE.prices['CTA'] || 0).toFixed(2)})`;
+
+  let html = '';
+  for (const r of LIVE.rows) {
+    const isMeritz = (r.venue === 'MERITZ');
+    const tgtKrw = isMeritz ? (targetMf * r.in_acct_w) : (targetIsa * r.in_acct_w);
+    const pxUsd = LIVE.prices[r.ticker] || 0;
+    const shTxt = isMeritz && pxUsd > 0 ? `${(tgtKrw / (pxUsd * fx)).toFixed(1)}주` : '<span class="sub">ISA 국내ETF</span>';
+    const vBadge = isMeritz ? '<span class="bd bd-meritz">메리츠 직투</span>' : '<span class="bd bd-isa">한투 ISA</span>';
+    const trCls = isMeritz ? ' class="mf-row"' : '';
+    const wCls = isMeritz ? 'pur' : (r.tot_w >= 0.10 ? 'pos' : 'ok');
+
+    html += `<tr${trCls}>
+      <td>${vBadge}</td>
+      <td><b>${r.ticker}</b></td>
+      <td class="sub">${r.taa_pct}</td>
+      <td class="sub">${r.mac_pct}</td>
+      <td>${(r.in_acct_w * 100).toFixed(1)}%</td>
+      <td class="${wCls}">${(r.tot_w * 100).toFixed(1)}%</td>
+      <td>$${pxUsd.toFixed(2)}</td>
+      <td><b>${fmtKRW(tgtKrw)}</b></td>
+      <td>${shTxt}</td>
+      <td class="clip sub" title="${r.etf_guide}">${r.etf_guide}</td>
+    </tr>`;
+  }
+  document.getElementById('order-tbody').innerHTML = html;
+}
+
+function ensureValCharts() {
+  if (valChartsReady) {
+    if (eqV11Inst) eqV11Inst.resize();
+    if (ddV11Inst) ddV11Inst.resize();
+    if (eqCoreInst) eqCoreInst.resize();
+    return;
+  }
+  valChartsReady = true;
+
+  eqV11Inst = new Chart(document.getElementById('eqChartV11'), {
+    type: 'line',
+    data: {
+      labels: CHART.v11.labels,
+      datasets: [
+        { label: 'v1.1: Core 80% + DBMF 10% + CTA 10%', data: CHART.v11.eq.v11, borderColor: '#3fb950', borderWidth: 2.2, pointRadius: 0 },
+        { label: 'v1.0: Core 100% 동결', data: CHART.v11.eq.core, borderColor: '#58a6ff', borderWidth: 1.6, borderDash: [4, 2], pointRadius: 0 },
+        { label: 'MF 20% 단독 (DBMF+CTA)', data: CHART.v11.eq.mf, borderColor: '#bc8cff', borderWidth: 1.4, pointRadius: 0 },
+        { label: 'SPY 단순보유', data: CHART.v11.eq.spy, borderColor: '#8b949e', borderWidth: 1.1, pointRadius: 0 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        title: { display: true, text: 'v1.1 누적 수익 곡선 (2019-06~최신 · 기준=100 · 로그)', color: '#c9d1d9', font: { size: 10 } },
+        legend: { labels: { color: '#c9d1d9', font: { size: 8.6 }, boxWidth: 9, padding: 5 } }
+      },
+      scales: {
+        x: { ticks: { color: '#8b949e', maxTicksLimit: 7, font: { size: 8.6 } }, grid: { color: '#262626' } },
+        y: { type: 'logarithmic', ticks: { color: '#8b949e', font: { size: 8.6 } }, grid: { color: '#262626' } }
+      }
+    }
+  });
+
+  ddV11Inst = new Chart(document.getElementById('ddChartV11'), {
+    type: 'line',
+    data: {
+      labels: CHART.v11.labels,
+      datasets: [
+        { label: 'v1.0: Core 100% 동결', data: CHART.v11.dd.core, borderColor: '#ff7b72', borderWidth: 1.6, borderDash: [3, 2], pointRadius: 0 },
+        { label: 'v1.1: Core 80% + DBMF 10% + CTA 10%', data: CHART.v11.dd.v11, borderColor: '#3fb950', backgroundColor: 'rgba(63,185,80,0.13)', fill: true, borderWidth: 2.0, pointRadius: 0 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        title: { display: true, text: '전고점 대비 낙폭(Underwater %) — 하락 방어 & 회복 단축', color: '#c9d1d9', font: { size: 10 } },
+        legend: { labels: { color: '#c9d1d9', font: { size: 8.6 }, boxWidth: 9, padding: 5 } }
+      },
+      scales: {
+        x: { ticks: { color: '#8b949e', maxTicksLimit: 7, font: { size: 8.6 } }, grid: { color: '#262626' } },
+        y: { ticks: { color: '#8b949e', font: { size: 8.6 }, callback: v => v + '%' }, grid: { color: '#262626' } }
+      }
+    }
+  });
+
+  eqCoreInst = new Chart(document.getElementById('eqChartCore'), {
+    type: 'line',
+    data: {
+      labels: CHART.core11y.labels,
+      datasets: [
+        { label: '코어 50:50 (단일계좌 상쇄)', data: CHART.core11y.net50, borderColor: '#3fb950', borderWidth: 2.1, pointRadius: 0 },
+        { label: '코어 70:30 (성장)', data: CHART.core11y.net70, borderColor: '#58a6ff', borderWidth: 1.5, pointRadius: 0 },
+        { label: '1호 TAA v2.2', data: CHART.core11y.taa, borderColor: '#e3b341', borderWidth: 1.1, borderDash: [4, 3], pointRadius: 0 },
+        { label: '2호 Macro v1.1', data: CHART.core11y.mac, borderColor: '#39c5cf', borderWidth: 1.3, borderDash: [2, 2], pointRadius: 0 },
+        { label: 'SPY 단순보유', data: CHART.core11y.spy, borderColor: '#8b949e', borderWidth: 1.0, pointRadius: 0 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        title: { display: true, text: '코어 엔진 장기 누적 수익 곡선 (기준=100)', color: '#c9d1d9', font: { size: 10 } },
+        legend: { labels: { color: '#c9d1d9', font: { size: 8.8 }, boxWidth: 10, padding: 5 } }
+      },
+      scales: {
+        x: { ticks: { color: '#8b949e', maxTicksLimit: 10, font: { size: 8.6 } }, grid: { color: '#262626' } },
+        y: { ticks: { color: '#8b949e', font: { size: 8.6 } }, grid: { color: '#262626' } }
+      }
+    }
+  });
 }
 
 function switchTab(tabId, btn) {
@@ -261,12 +507,12 @@ function switchTab(tabId, btn) {
   document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
   document.getElementById(tabId).classList.add('active');
   btn.classList.add('active');
-  if (tabId === 'tab-live' && window._eqChart) {
-    window._eqChart.resize();
-  }
+  if (tabId === 'tab-val') requestAnimationFrame(ensureValCharts);
 }
 
-renderOrders();
+renderWeightBars();
+loadSavedInputs();
+recalcOrders();
 </script>
 </body>
 </html>
