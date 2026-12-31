@@ -36,20 +36,25 @@ jobs:
           python sync_notion_portfolio.py
           python sync_return_log.py
           python sync_study_db.py
-      - name: Export Encrypted Valuation for VaR Dashboard
+      - name: Export Encrypted Valuation & Sync Audit Log
         if: always()
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           NOTION_DB_ID: ${{ secrets.NOTION_DB_ID }}
+          NOTION_LOG_DB_ID: ${{ secrets.NOTION_LOG_DB_ID }}
+          NOTION_AUDIT_DB_ID: ${{ secrets.NOTION_AUDIT_DB_ID }}
           VAR_SYNC_PASSPHRASE: ${{ secrets.VAR_SYNC_PASSPHRASE }}
+          ORDERS_CSV_SOURCE: quant_portfolio_orders.csv
+          SPLIT_COLUMN: unified_50_50_pct
         run: |
+          python sync_audit_log.py
           python export_encrypted_cap.py
           if [ -f docs/var_cap.enc.json ]; then
             git config user.name "github-actions[bot]"
             git config user.email "github-actions[bot]@users.noreply.github.com"
             git add docs/var_cap.enc.json
             if ! git diff --staged --quiet; then
-              git commit -m "Update encrypted portfolio valuation for VaR monitor"
+              git commit -m "Update encrypted portfolio valuation for dashboards"
               git pull --rebase origin main || true
               git push
             fi
