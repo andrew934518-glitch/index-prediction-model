@@ -18,6 +18,7 @@ jobs:
       - run: python quant_model_pipeline.py
       - run: python quant_macro_pipeline.py
       - run: python quant_portfolio_pipeline.py
+      - run: python inject_order_autosync.py
       - run: python portfolio_var_pipeline.py
       - run: |
           git config user.name "github-actions[bot]"
