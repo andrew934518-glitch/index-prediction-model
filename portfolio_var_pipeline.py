@@ -1,8 +1,8 @@
 """
 Quant Portfolio v1.1 — 실시간 포트폴리오 VaR · CVaR · 위험기여도 리스크 대시보드
 - quant_portfolio_orders.csv 자동 연동 (Core 80% + DBMF 10% + CTA 10%)
+- docs/var_cap.enc.json (AES-256-GCM 암호화) 자동 복호화로 총 평가금 자동 연동
 - USD 기준 & 원화(KRW 환노출) 기준 동시 계산 (모수적 / 역사적 / Cornish-Fisher / CVaR)
-- 실제 계좌 평가금은 공개 HTML에 기록하지 않고 브라우저 localStorage에만 저장
 - 출력: docs/portfolio_var_dashboard.html
 """
 
@@ -29,7 +29,7 @@ OUT_HTML = Path("docs/portfolio_var_dashboard.html")
 
 CORE_WEIGHT = 0.80
 MF_WEIGHT = 0.20
-SAMPLE_START = "2022-03-01"  # CTA 상장 이후 v1.1 전 종목 동시 실측 구간
+SAMPLE_START = "2022-03-01"
 HORIZONS = [1, 5, 21, 63, 252]
 
 FALLBACK_CORE_WEIGHTS = {
@@ -68,7 +68,6 @@ def is_us_closed() -> tuple[bool, datetime.date]:
 
 
 def load_v11_weights() -> tuple[dict[str, float], dict[str, float], str]:
-    """quant_portfolio_orders.csv에서 코어 비중을 읽어 v1.0(100%)과 v1.1(80:10:10) 비중을 동시 산출."""
     core_w: dict[str, float] = {}
     as_of = ""
     if ORDERS_CSV.exists():
@@ -121,13 +120,11 @@ def fetch_series(sym: str, start: str, cut_intraday: bool = True) -> pd.Series:
 
 
 def calc_var_metrics(rets: pd.Series, horizon: int) -> dict:
-    """단일 수익률 시계열에 대해 95%/99% 모수적·역사적·Cornish-Fisher VaR 및 역사적 CVaR 산출."""
     r = rets.dropna()
     sigma_d = float(r.std(ddof=1)) if len(r) > 1 else 0.0
     skew_d = float(r.skew()) if len(r) > 2 else 0.0
-    kurt_d = float(r.kurt()) if len(r) > 3 else 0.0  # excess kurtosis
+    kurt_d = float(r.kurt()) if len(r) > 3 else 0.0
 
-    # 기간별 비정규성 스케일링 (i.i.d. 기준 근사)
     s_h = skew_d / math.sqrt(horizon)
     k_h = kurt_d / float(horizon)
 
@@ -174,7 +171,7 @@ def calc_var_metrics(rets: pd.Series, horizon: int) -> dict:
 
 
 def build_histogram(rets: pd.Series, bins: int = 34) -> dict:
-    arr = (rets.dropna().to_numpy(dtype=float) * 100.0)
+    arr = rets.dropna().to_numpy(dtype=float) * 100.0
     lo = float(np.quantile(arr, 0.002))
     hi = float(np.quantile(arr, 0.998))
     lo = min(lo, -2.2)
@@ -191,12 +188,10 @@ def build_histogram(rets: pd.Series, bins: int = 34) -> dict:
 def extract_stress_episodes(
     v11_r: pd.Series, core_r: pd.Series, spy_r: pd.Series, top_n: int = 5
 ) -> list[dict]:
-    """겹치지 않는 실제 최악 21거래일(1개월) 구간 TOP N 추출."""
     roll_v11 = (1.0 + v11_r).rolling(21).apply(np.prod, raw=True) - 1.0
     roll_core = (1.0 + core_r).rolling(21).apply(np.prod, raw=True) - 1.0
     roll_spy = (1.0 + spy_r).rolling(21).apply(np.prod, raw=True) - 1.0
 
-    # SPY 기준 최악 구간 + v11 기준 최악 구간을 합쳐 중복 제거(최소 25거래일 간격)
     cand_dates = list(roll_v11.dropna().sort_values().index[:40]) + list(roll_spy.dropna().sort_values().index[:40])
     cand_dates = sorted(set(cand_dates), key=lambda d: float(roll_v11.loc[d]))
 
@@ -241,14 +236,12 @@ def compute_currency_bundle(
     port_core = pd.Series(sub_df.to_numpy(dtype=float) @ w_core, index=sub_df.index)
     spy_s = rets_df["SPY"]
 
-    # 기간별 VaR / CVaR 매트릭스
     matrix = {"v11": {}, "core": {}, "spy": {}}
     for h in HORIZONS:
         matrix["v11"][str(h)] = calc_var_metrics(port_v11, h)
         matrix["core"][str(h)] = calc_var_metrics(port_core, h)
         matrix["spy"][str(h)] = calc_var_metrics(spy_s, h)
 
-    # 종목별 위험기여도 (Component VaR %) & 분산효과
     cov = sub_df.cov().to_numpy(dtype=float)
     port_var_d = float(w_v11 @ cov @ w_v11)
     port_vol_d = math.sqrt(max(1e-12, port_var_d))
@@ -273,7 +266,6 @@ def compute_currency_bundle(
         })
     components.sort(key=lambda x: -x["risk_share_pct"])
 
-    # 60거래일 롤링 1개월(21일) 95% 모수 VaR (%) 시계열 (주간 샘플링)
     z95_21 = 1.6448536 * math.sqrt(21.0) * 100.0
     roll_df = pd.DataFrame({
         "v11": port_v11.rolling(60).std(ddof=1) * z95_21,
@@ -343,11 +335,27 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   .seg-btn.active { background: #1f354d; color: #79c0ff; }
   .seg-btn.krw.active { background: #16261d; color: #3fb950; }
   .cap-input {
-    width: 120px; background: #12151a; border: 1px solid #354150; border-radius: 5px;
+    width: 112px; background: #12151a; border: 1px solid #354150; border-radius: 5px;
     color: #f3f3f3; font-size: 11px; font-weight: 700; padding: 3.5px 7px; text-align: right;
     font-family: ui-monospace, Menlo, monospace;
   }
-  .cap-input:focus { outline: none; border-color: #58a6ff; }
+  .key-input {
+    width: 118px; background: #12151a; border: 1px solid #354150; border-radius: 5px;
+    color: #f3f3f3; font-size: 10px; padding: 3.5px 6px;
+  }
+  .cap-input:focus, .key-input:focus { outline: none; border-color: #58a6ff; }
+  .act-btn {
+    border: 1px solid #2f5b41; background: #16261d; color: #3fb950;
+    font-size: 9.5px; font-weight: 700; padding: 3.5px 8px; border-radius: 5px; cursor: pointer;
+  }
+  .act-btn:hover { background: #1d3527; }
+  .sync-pill {
+    font-size: 9.2px; padding: 2.5px 7px; border-radius: 5px; cursor: pointer;
+    border: 1px solid #363e4a; background: #14181f; color: #8b949e; font-weight: 600;
+  }
+  .sync-pill.ok { border-color: #244a34; background: #16261d; color: #3fb950; }
+  .sync-pill.warn { border-color: #4c3f1d; background: #262115; color: #e3b341; }
+  .sync-pill.err { border-color: #5a2626; background: #2b1818; color: #ff7b72; }
   .tabs { display: inline-flex; gap: 4px; background: #161616; padding: 2px; border-radius: 6px; border: 1px solid #2e2e2e; }
   .tab-btn {
     border: none; background: transparent; color: #8b949e; font-size: 10px; font-weight: 700;
@@ -407,7 +415,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     <div class="ctrl-group">
       <span class="ctrl-lbl">측정 기준:</span>
       <div class="seg">
-        <button id="cur-krw" class="seg-btn krw active" onclick="setCcy('krw')">원화 (KRW · 환노출 실계좌)</button>
+        <button id="cur-krw" class="seg-btn krw active" onclick="setCcy('krw')">원화 (KRW · 환노출)</button>
         <button id="cur-usd" class="seg-btn" onclick="setCcy('usd')">달러 (USD)</button>
       </div>
     </div>
@@ -415,15 +423,20 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       <span class="ctrl-lbl">보유 기간:</span>
       <div class="seg">
         <button class="seg-btn h-btn" data-h="1" onclick="setHorizon('1')">1일</button>
-        <button class="seg-btn h-btn" data-h="5" onclick="setHorizon('5')">1주(5일)</button>
-        <button class="seg-btn h-btn active" data-h="21" onclick="setHorizon('21')">1개월(21일)</button>
-        <button class="seg-btn h-btn" data-h="63" onclick="setHorizon('63')">1분기(63일)</button>
-        <button class="seg-btn h-btn" data-h="252" onclick="setHorizon('252')">1년(252일)</button>
+        <button class="seg-btn h-btn" data-h="5" onclick="setHorizon('5')">1주</button>
+        <button class="seg-btn h-btn active" data-h="21" onclick="setHorizon('21')">1개월</button>
+        <button class="seg-btn h-btn" data-h="63" onclick="setHorizon('63')">1분기</button>
+        <button class="seg-btn h-btn" data-h="252" onclick="setHorizon('252')">1년</button>
       </div>
     </div>
     <div class="ctrl-group">
-      <span class="ctrl-lbl">내 총 평가금(원 · 브라우저 전용 저장):</span>
+      <span class="ctrl-lbl">총 평가금(원):</span>
       <input id="capInput" class="cap-input" type="number" step="100000" value="20000000" oninput="onCapChange()" />
+      <span id="keyBox" style="display:inline-flex; align-items:center; gap:4px;">
+        <input id="keyInput" class="key-input" type="password" placeholder="자동연동 비밀번호" onkeydown="if(event.key==='Enter') unlockAutoCap()" />
+        <button class="act-btn" onclick="unlockAutoCap()">연동</button>
+      </span>
+      <span id="syncBadge" class="sync-pill" onclick="toggleKeyBox()" title="클릭해 비밀번호 변경 또는 실계좌 금액 재동기화">🔒 자동연동 대기</span>
     </div>
   </div>
 
@@ -477,10 +490,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     </div>
 
     <div class="note">
-      <b>[VaR · CVaR 해석 가이드]</b>
-      ① <b>95% VaR</b>는 정상 시장(95% 확률)에서 해당 기간 동안 넘지 않을 최대 예상 손실 한계이며, <b>CVaR(Expected Shortfall)</b>은 그 5% 꼬리 구간을 뚫고 내려갔을 때의 <b>평균 실제 손실</b>입니다.
-      ② <b>원화(KRW) 기준</b>은 미국 상장 ETF 수익률에 원/달러 환율 변동을 합성해 내 실계좌 체감 리스크를 반영합니다.
-      ③ 평가금 입력값은 공개 GitHub에 올라가지 않고 현재 기기 브라우저에만 보관됩니다.
+      <b>[VaR · CVaR &amp; 암호화 자동연동 가이드]</b>
+      ① <b>95% VaR</b>는 95% 확률로 넘지 않는 최대 예상 손실 한계이며, <b>CVaR</b>는 그 5% 꼬리를 뚫었을 때의 평균 손실입니다.
+      ② <b>암호화 자동연동:</b> 노션 실계좌 총 평가금은 AES-256-GCM 암호문(<code>var_cap.enc.json</code>)으로만 저장되며, 최초 1회 비밀번호 입력 후 브라우저에서 로컬 복호화되어 매일 자동 갱신됩니다. (직접 숫자를 바꿔 가상 시뮬레이션도 가능하며, 초록 배지를 다시 누르면 실계좌 금액을 복원하거나 비밀번호를 변경할 수 있습니다.)
     </div>
   </div>
 
@@ -522,6 +534,9 @@ const H_LABELS = { '1': '1일', '5': '1주(5일)', '21': '1개월(21일)', '63':
 let ccy = localStorage.getItem('qv11_var_ccy') || 'krw';
 let horizon = localStorage.getItem('qv11_var_h') || '21';
 let cap = parseFloat(localStorage.getItem('qv11_var_cap')) || 20000000;
+let encCache = null;
+let syncedCap = null;
+let syncedAt = '';
 
 let histChart = null;
 let rollChart = null;
@@ -533,6 +548,135 @@ function fmtKRW(v) {
 function fmtMan(v) {
   const man = Math.abs(v) / 10000;
   return man >= 100 ? (man.toFixed(0) + '만') : (man.toFixed(1) + '만');
+}
+
+function b64ToBytes(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+async function decryptCapPayload(encObj, passphrase) {
+  if (!window.crypto || !window.crypto.subtle) {
+    throw new Error('HTTPS 환경에서만 복호화가 지원됩니다.');
+  }
+  const enc = new TextEncoder();
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']
+  );
+  const aesKey = await crypto.subtle.deriveKey(
+    {
+      name: 'PBKDF2',
+      salt: b64ToBytes(encObj.salt),
+      iterations: encObj.iter || 200000,
+      hash: 'SHA-256'
+    },
+    keyMaterial,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['decrypt']
+  );
+  const plainBuf = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: b64ToBytes(encObj.iv) },
+    aesKey,
+    b64ToBytes(encObj.ct)
+  );
+  return JSON.parse(new TextDecoder().decode(plainBuf));
+}
+
+function setSyncBadge(cls, text) {
+  const el = document.getElementById('syncBadge');
+  el.className = 'sync-pill' + (cls ? (' ' + cls) : '');
+  el.textContent = text;
+}
+
+function toggleKeyBox() {
+  const kb = document.getElementById('keyBox');
+  if (syncedCap !== null && Math.abs(cap - syncedCap) > 1) {
+    cap = syncedCap;
+    document.getElementById('capInput').value = cap;
+    localStorage.setItem('qv11_var_cap', cap);
+    setSyncBadge('ok', `🔓 자동연동됨 (${syncedAt})`);
+    renderAll();
+    return;
+  }
+  const isHidden = kb.style.display === 'none';
+  kb.style.display = isHidden ? 'inline-flex' : 'none';
+  if (isHidden) document.getElementById('keyInput').focus();
+}
+
+async function fetchEncryptedCap() {
+  try {
+    const resp = await fetch(`./var_cap.enc.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!resp.ok) return null;
+    return await resp.json();
+  } catch (e) {
+    return null;
+  }
+}
+
+async function tryAutoUnlock() {
+  encCache = await fetchEncryptedCap();
+  if (!encCache) {
+    setSyncBadge('warn', '🔒 암호화 파일 대기 (수동)');
+    return;
+  }
+  const savedKey = localStorage.getItem('qv11_var_key') || '';
+  if (!savedKey) {
+    setSyncBadge('warn', '🔒 비밀번호 입력 필요');
+    return;
+  }
+  try {
+    const decoded = await decryptCapPayload(encCache, savedKey);
+    if (decoded && typeof decoded.total_krw === 'number' && decoded.total_krw > 0) {
+      syncedCap = Math.round(decoded.total_krw);
+      syncedAt = (decoded.updated_kst || '').replace(' KST', '');
+      cap = syncedCap;
+      document.getElementById('capInput').value = cap;
+      localStorage.setItem('qv11_var_cap', cap);
+      document.getElementById('keyBox').style.display = 'none';
+      setSyncBadge('ok', `🔓 자동연동됨 (${syncedAt})`);
+      renderAll();
+    }
+  } catch (e) {
+    setSyncBadge('err', '❌ 저장된 비밀번호 오류');
+    document.getElementById('keyBox').style.display = 'inline-flex';
+  }
+}
+
+async function unlockAutoCap() {
+  const pass = (document.getElementById('keyInput').value || '').trim();
+  if (!pass) {
+    localStorage.removeItem('qv11_var_key');
+    syncedCap = null;
+    setSyncBadge('warn', '🔒 연동 해제 (수동 입력)');
+    return;
+  }
+  if (!encCache) encCache = await fetchEncryptedCap();
+  if (!encCache) {
+    setSyncBadge('warn', '⚠️ var_cap.enc.json 아직 없음');
+    return;
+  }
+  try {
+    const decoded = await decryptCapPayload(encCache, pass);
+    if (decoded && typeof decoded.total_krw === 'number' && decoded.total_krw > 0) {
+      localStorage.setItem('qv11_var_key', pass);
+      syncedCap = Math.round(decoded.total_krw);
+      syncedAt = (decoded.updated_kst || '').replace(' KST', '');
+      cap = syncedCap;
+      document.getElementById('capInput').value = cap;
+      document.getElementById('keyInput').value = '';
+      localStorage.setItem('qv11_var_cap', cap);
+      document.getElementById('keyBox').style.display = 'none';
+      setSyncBadge('ok', `🔓 자동연동됨 (${syncedAt})`);
+      renderAll();
+    } else {
+      setSyncBadge('err', '❌ 데이터 형식 오류');
+    }
+  } catch (e) {
+    setSyncBadge('err', '❌ 비밀번호 불일치');
+  }
 }
 
 function setCcy(next) {
@@ -553,6 +697,9 @@ function setHorizon(next) {
 function onCapChange() {
   cap = Math.max(0, parseFloat(document.getElementById('capInput').value) || 0);
   localStorage.setItem('qv11_var_cap', cap);
+  if (syncedCap !== null && Math.abs(cap - syncedCap) > 1) {
+    setSyncBadge('warn', '✏️ 가상 입력 중 (클릭 시 실계좌 복원)');
+  }
   renderAll();
 }
 
@@ -564,14 +711,12 @@ function renderAll() {
   const s95 = B.matrix.spy[horizon]['95'];
   const c95 = B.matrix.core[horizon]['95'];
 
-  // 배지
   document.getElementById('diagBadges').innerHTML = [
     `<span class="pill ok">분산효과(위험 절감): -${B.div_benefit_pct.toFixed(1)}%</span>`,
     `<span class="pill cyan">현재 비중 연 변동성: ${B.ann_vol.v11.toFixed(2)}% (코어 ${B.ann_vol.core.toFixed(2)}% · SPY ${B.ann_vol.spy.toFixed(2)}%)</span>`,
     `<span class="pill pur">왜도 ${B.skew >= 0 ? '+' : ''}${B.skew.toFixed(2)} · 초과첨도 ${B.kurt.toFixed(2)} · 일간최악 ${B.worst_1d.toFixed(2)}% (${B.worst_1d_date})</span>`
   ].join('');
 
-  // KPI 4개
   document.getElementById('lbl-var95').textContent = `${hLbl} 95% 역사적 VaR`;
   document.getElementById('kpi-var95').textContent = `-${m95.hist_var.toFixed(2)}% (${fmtKRW(cap * m95.hist_var / 100)})`;
   document.getElementById('sub-var95').textContent = `모수 -${m95.param_var.toFixed(2)}% · CF -${m95.cf_var.toFixed(2)}% | v1.0 코어 -${c95.hist_var.toFixed(2)}%`;
@@ -588,7 +733,6 @@ function renderAll() {
   document.getElementById('kpi-reduce').textContent = `-${redPct.toFixed(1)}% 위험 축소`;
   document.getElementById('sub-reduce').textContent = `동일 금액 SPY ${hLbl} 95% VaR: -${s95.hist_var.toFixed(2)}% (${fmtMan(cap * s95.hist_var / 100)}원)`;
 
-  // 기간별 VaR 테이블
   let tHtml = '';
   for (const h of ['1', '5', '21', '63', '252']) {
     const v95 = B.matrix.v11[h]['95'];
@@ -609,7 +753,6 @@ function renderAll() {
   }
   document.getElementById('varTableBody').innerHTML = tHtml;
 
-  // 종목별 위험기여도 테이블 (1개월 95% 모수 VaR 원화 기여액 병기)
   const total1mVarKrw = cap * (B.matrix.v11['21']['95'].param_var / 100);
   let cHtml = '';
   for (const c of B.components) {
@@ -629,7 +772,6 @@ function renderAll() {
   }
   document.getElementById('compTableBody').innerHTML = cHtml;
 
-  // 스트레스 테이블
   let sHtml = '';
   for (const s of B.stress) {
     const dCls = s.diff_spy >= 0 ? 'pos' : 'danger';
@@ -745,6 +887,7 @@ document.getElementById('cur-krw').classList.toggle('active', ccy === 'krw');
 document.getElementById('cur-usd').classList.toggle('active', ccy === 'usd');
 document.querySelectorAll('.h-btn').forEach(b => b.classList.toggle('active', b.dataset.h === horizon));
 renderAll();
+tryAutoUnlock();
 </script>
 </body>
 </html>
@@ -769,8 +912,6 @@ def main() -> None:
 
     rets_usd = px_usd.pct_change().dropna()
     fx_ret = fx_aligned.pct_change().reindex(rets_usd.index).fillna(0.0)
-
-    # 모든 미국 상장 ETF(USD 표시)에 환율 변동을 합성해 원화 기준 수익률 산출
     rets_krw = (1.0 + rets_usd).mul(1.0 + fx_ret, axis=0) - 1.0
 
     bundle_usd = compute_currency_bundle(rets_usd, v11_w, core_w)
