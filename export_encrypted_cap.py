@@ -1,7 +1,8 @@
 """
-노션 5. 실계좌 통합 현황의 평가금액(원) 합계를 읽어
+노션 5. 실계좌 통합 현황의 총 평가금 및 계좌·종목별 평가금액(원)을 읽어
 AES-256-GCM으로 암호화해 docs/var_cap.enc.json 으로 저장하는 스크립트.
-- 공개 저장소 보안을 위해 평문 금액은 파일과 Actions 로그 어디에도 출력하지 않음.
+- 9번 VaR 대시보드(total_krw) 및 1번 통합 주문 대시보드(isa_krw / dbmf_krw / cta_krw) 동시 지원
+- 공개 저장소 보안을 위해 평문 금액은 파일과 Actions 로그 어디에도 출력하지 않음
 """
 
 import base64
@@ -32,14 +33,35 @@ def normalize_notion_db_id(raw: str) -> str:
     return matches[-1] if matches else raw.strip()
 
 
-def fetch_total_valuation_krw(token: str, db_id: str) -> float:
+def extract_text(prop: dict) -> str:
+    if not prop:
+        return ""
+    ptype = prop.get("type")
+    if ptype in ("title", "rich_text"):
+        return "".join(t.get("plain_text", "") for t in prop.get(ptype, [])).strip()
+    if ptype == "select":
+        sel = prop.get("select")
+        return sel.get("name", "").strip() if sel else ""
+    if ptype == "status":
+        st = prop.get("status")
+        return st.get("name", "").strip() if st else ""
+    return ""
+
+
+def fetch_portfolio_breakdown_krw(token: str, db_id: str) -> dict:
     url = f"https://api.notion.com/v1/databases/{db_id}/query"
     headers = {
         "Authorization": f"Bearer {token}",
         "Notion-Version": "2022-06-28",
         "Content-Type": "application/json",
     }
-    total = 0.0
+    total_krw = 0.0
+    dbmf_krw = 0.0
+    cta_krw = 0.0
+    cash_krw = 0.0
+    isa_etf_krw = 0.0
+    holdings_krw: dict[str, int] = {}
+
     cursor = None
     while True:
         body: dict = {"page_size": 100}
@@ -48,15 +70,53 @@ def fetch_total_valuation_krw(token: str, db_id: str) -> float:
         resp = requests.post(url, headers=headers, json=body, timeout=30)
         resp.raise_for_status()
         data = resp.json()
+
         for page in data.get("results", []):
-            prop = page.get("properties", {}).get("평가금액(원)", {})
-            val = prop.get("number")
-            if isinstance(val, (int, float)):
-                total += float(val)
+            props = page.get("properties", {})
+            val = props.get("평가금액(원)", {}).get("number")
+            if not isinstance(val, (int, float)):
+                continue
+            amt = float(val)
+            if amt <= 0:
+                continue
+
+            # 티커 추출 (title 속성 우선)
+            ticker_raw = ""
+            for p in props.values():
+                if p.get("type") == "title":
+                    ticker_raw = extract_text(p)
+                    break
+            ticker = re.split(r"[\s(/]", ticker_raw.upper())[0] if ticker_raw else ""
+            venue = extract_text(props.get("계좌구성", {}))
+
+            total_krw += amt
+            if ticker:
+                holdings_krw[ticker] = holdings_krw.get(ticker, 0) + int(round(amt))
+
+            if ticker == "DBMF":
+                dbmf_krw += amt
+            elif ticker == "CTA":
+                cta_krw += amt
+            elif ticker in ("CASH", "KRW", "USD"):
+                cash_krw += amt
+            elif ("한투" in venue) or ("ISA" in venue.upper()):
+                isa_etf_krw += amt
+
         if not data.get("has_more"):
             break
         cursor = data.get("next_cursor")
-    return total
+
+    # isa_krw는 한투 ISA ETF + 소액 예수금 잔돈 포함(isa + dbmf + cta == total_krw 일치)
+    isa_krw = max(0.0, total_krw - dbmf_krw - cta_krw)
+    return {
+        "total_krw": int(round(total_krw)),
+        "isa_krw": int(round(isa_krw)),
+        "isa_etf_krw": int(round(isa_etf_krw)),
+        "dbmf_krw": int(round(dbmf_krw)),
+        "cta_krw": int(round(cta_krw)),
+        "cash_krw": int(round(cash_krw)),
+        "holdings_krw": holdings_krw,
+    }
 
 
 def encrypt_payload(payload: dict, passphrase: str) -> dict:
@@ -68,7 +128,7 @@ def encrypt_payload(payload: dict, passphrase: str) -> dict:
     plaintext = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     ct = AESGCM(key).encrypt(iv, plaintext, None)
     return {
-        "v": 1,
+        "v": 2,
         "alg": "AES-256-GCM",
         "kdf": "PBKDF2-SHA256",
         "iter": PBKDF2_ITERATIONS,
@@ -89,20 +149,18 @@ def main() -> None:
         print("[SKIP] VAR_SYNC_PASSPHRASE 미설정 — 암호화 평가금 파일 생성을 건너뜁니다.")
         return
 
-    total_krw = fetch_total_valuation_krw(token, db_id)
-    if total_krw <= 0:
+    breakdown = fetch_portfolio_breakdown_krw(token, db_id)
+    if breakdown["total_krw"] <= 0:
         raise RuntimeError("노션 평가금액(원) 합계가 0 이하로 조회되어 갱신을 중단합니다.")
 
     now_str = datetime.now(TZ_KR).strftime("%Y-%m-%d %H:%M KST")
-    enc_obj = encrypt_payload(
-        {"total_krw": int(round(total_krw)), "updated_kst": now_str},
-        passphrase,
-    )
+    breakdown["updated_kst"] = now_str
 
+    enc_obj = encrypt_payload(breakdown, passphrase)
     OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     OUT_FILE.write_text(json.dumps(enc_obj, indent=2), encoding="utf-8")
     # 보안상 평문 금액은 로그에 출력하지 않음
-    print(f"[OK] Encrypted portfolio valuation exported -> {OUT_FILE} ({now_str})")
+    print(f"[OK] Encrypted portfolio breakdown exported -> {OUT_FILE} ({now_str}, items={len(breakdown['holdings_krw'])})")
 
 
 if __name__ == "__main__":
