@@ -37,6 +37,7 @@ jobs:
           python sync_return_log.py
           python sync_study_db.py
       - name: Export Encrypted Valuation for VaR Dashboard
+        if: always()
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           NOTION_DB_ID: ${{ secrets.NOTION_DB_ID }}
