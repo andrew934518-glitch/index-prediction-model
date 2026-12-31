@@ -1,3 +1,3 @@
 ﻿rebalance_date,model,target_weights,eval_date,port_ret_pct,spy_ret_pct,excess_ret_pct,status,logged_at_kst
-2026-12-24,Macro_Regime4,GLD:26.2% | SHY:16.2% | SPY:12.5% | XLP:12.5% | IEF:11.2% | TLT:11.2% | UUP:10.0%,2026-12-30,-0.89%,-1.21%,+0.33%,진행중(2d),2026-12-31 00:49 KST
+2026-12-24,Macro_Regime4,GLD:26.2% | SHY:16.2% | SPY:12.5% | XLP:12.5% | IEF:11.2% | TLT:11.2% | UUP:10.0%,2026-12-31,-0.95%,-2.05%,+1.10%,진행중(3d),2026-12-31 00:49 KST
 2026-12-18,Macro_Regime4,GLD:28.8% | TLT:21.3% | SPY:12.5% | XLP:12.5% | IEF:11.3% | UUP:7.5% | SHY:6.3%,2026-12-29,-0.35%,+0.65%,-1.01%,확정,2026-12-20 13:43 KST
