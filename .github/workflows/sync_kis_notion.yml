@@ -3,6 +3,9 @@ name: Sync KIS ISA to Notion
 on:
   workflow_dispatch:          # cron-job.org 정시 호출 및 수동 즉시 실행용
 
+permissions:
+  contents: write
+
 jobs:
   sync-notion:
     runs-on: ubuntu-latest
@@ -12,7 +15,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install dependencies
-        run: pip install requests python-dotenv pandas yfinance
+        run: pip install requests python-dotenv pandas yfinance cryptography
       - name: Run KIS ISA & Meritz Super365 to Notion Sync
         env:
           KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
@@ -33,3 +36,20 @@ jobs:
           python sync_notion_portfolio.py
           python sync_return_log.py
           python sync_study_db.py
+      - name: Export Encrypted Valuation for VaR Dashboard
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DB_ID: ${{ secrets.NOTION_DB_ID }}
+          VAR_SYNC_PASSPHRASE: ${{ secrets.VAR_SYNC_PASSPHRASE }}
+        run: |
+          python export_encrypted_cap.py
+          if [ -f docs/var_cap.enc.json ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add docs/var_cap.enc.json
+            if ! git diff --staged --quiet; then
+              git commit -m "Update encrypted portfolio valuation for VaR monitor"
+              git pull --rebase origin main || true
+              git push
+            fi
+          fi
